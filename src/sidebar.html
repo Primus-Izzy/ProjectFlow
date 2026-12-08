@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <base target="_top">
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 16px;
+            background-color: #f8f9fa;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .header h2 {
+            color: #34a853;
+            margin: 0;
+            font-size: 20px;
+        }
+
+        .tabs {
+            display: flex;
+            margin-bottom: 16px;
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .tab {
+            flex: 1;
+            padding: 12px 8px;
+            background: #f8f9fa;
+            border: none;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        .tab.active {
+            background: #34a853;
+            color: white;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .section {
+            background: white;
+            padding: 16px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .section-title {
+            font-weight: bold;
+            color: #34a853;
+            margin-bottom: 12px;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+        }
+
+        .section-title .icon {
+            margin-right: 8px;
+        }
+
+        .metric-card {
+            background: #f8f9fa;
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 8px;
+            text-align: center;
+        }
+
+        .metric-value {
+            font-size: 20px;
+            font-weight: bold;
+            color: #34a853;
+        }
+
+        .metric-label {
+            font-size: 12px;
+            color: #666;
+            margin-top: 4px;
+        }
+
+        .task-item {
+            padding: 12px;
+            border: 1px solid #e0e0e0;
+            border-radius: 6px;
+            margin-bottom: 8px;
+            background: #fafafa;
+        }
+
+        .task-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .task-name {
+            font-weight: bold;
+            color: #34a853;
+            font-size: 14px;
+        }
+
+        .task-status {
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+
+        .status-not-started {
+            background: #f5f5f5;
+            color: #666;
+        }
+
+        .status-in-progress {
+            background: #e3f2fd;
+            color: #1976d2;
+        }
+
+        .status-completed {
+            background: #e8f5e8;
+            color: #4caf50;
+        }
+
+        .status-on-hold {
+            background: #fff3e0;
+            color: #f57c00;
+        }
+
+        .priority-badge {
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: bold;
+            margin-left: 4px;
+        }
+
+        .priority-high {
+            background: #ffebee;
+            color: #d32f2f;
+        }
+
+        .priority-medium {
+            background: #fff3e0;
+            color: #f57c00;
+        }
+
+        .priority-low {
+            background: #e8f5e8;
+            color: #388e3c;
+        }
+
+        .task-details {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 4px;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: #e0e0e0;
+            border-radius: 3px;
+            margin-top: 8px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: #34a853;
+            transition: width 0.3s ease;
+        }
+
+        .overdue {
+            border-left: 3px solid #f44336;
+        }
+
+        .btn {
+            background: #34a853;
+            color: white;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            margin: 4px 2px;
+            width: 100%;
+        }
+
+        .btn:hover {
+            background: #2e7d32;
+        }
+
+        .btn-small {
+            width: auto;
+            padding: 6px 12px;
+            font-size: 12px;
+        }
+
+        .btn-secondary {
+            background: #666;
+        }
+
+        .btn-secondary:hover {
+            background: #555;
+        }
+
+        .form-group {
+            margin-bottom: 12px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 4px;
+            font-weight: bold;
+            font-size: 13px;
+        }
+
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 13px;
+            box-sizing: border-box;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+        }
+
+        .success {
+            color: #28a745;
+            font-size: 13px;
+            margin-top: 8px;
+        }
+
+        .error {
+            color: #dc3545;
+            font-size: 13px;
+            margin-top: 8px;
+        }
+
+        .team-member {
+            padding: 8px 12px;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+            margin-bottom: 6px;
+            background: white;
+            font-size: 13px;
+        }
+
+        .member-name {
+            font-weight: bold;
+            color: #34a853;
+        }
+
+        .workload-bar {
+            width: 100%;
+            height: 4px;
+            background: #e0e0e0;
+            border-radius: 2px;
+            margin-top: 4px;
+            overflow: hidden;
+        }
+
+        .workload-fill {
+            height: 100%;
+            background: #ff9800;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h2>📋 ProjectFlow</h2>
+        <p style="margin: 8px 0 0 0; font-size: 13px; color: #666;">
+            Simple project planning & task management
+        </p>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+        <button class="tab active" onclick="showTab('dashboard')">Dashboard</button>
+        <button class="tab" onclick="showTab('tasks')">Tasks</button>
+        <button class="tab" onclick="showTab('create')">Create Task</button>
+        <button class="tab" onclick="showTab('team')">Team</button>
+    </div>
+
+    <!-- Dashboard Tab -->
+    <div id="dashboard-tab" class="tab-content active">
+        <div class="section">
+            <div class="section-title">
+                <span class="icon">📊</span>
+                Project Overview
+            </div>
+
+            <div class="stats-grid">
+                <div class="metric-card">
+                    <div class="metric-value" id="totalTasks">0</div>
+                    <div class="metric-label">Total Tasks</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value" id="completedTasks">0</div>
+                    <div class="metric-label">Completed</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value" id="inProgressTasks">0</div>
+                    <div class="metric-label">In Progress</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value" id="overdueTasks">0</div>
+                    <div class="metric-label">Overdue</div>
+                </div>
+            </div>
+
+            <div class="metric-card">
+                <div class="metric-value" id="averageProgress">0%</div>
+                <div class="metric-label">Average Project Progress</div>
+            </div>
+
+            <button class="btn" onclick="generateGantt()">Generate Gantt Chart</button>
+            <button class="btn btn-secondary" onclick="setupProject()">Setup Project</button>
+        </div>
+    </div>
+
+    <!-- Tasks Tab -->
+    <div id="tasks-tab" class="tab-content">
+        <div class="section">
+            <div class="section-title">
+                <span class="icon">✅</span>
+                Task Management
+                <button class="btn btn-small" onclick="loadTasks()" style="margin-left: auto;">Refresh</button>
+            </div>
+
+            <div id="tasksContainer" class="loading">
+                Loading tasks...
+            </div>
+        </div>
+    </div>
+
+    <!-- Create Task Tab -->
+    <div id="create-tab" class="tab-content">
+        <div class="section">
+            <div class="section-title">
+                <span class="icon">➕</span>
+                Create New Task
+            </div>
+
+            <div class="form-group">
+                <label>Task Name:</label>
+                <input type="text" id="taskName" placeholder="Enter task name">
+            </div>
+
+            <div class="form-group">
+                <label>Description:</label>
+                <textarea id="taskDescription" rows="3" placeholder="Describe the task..."></textarea>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Assignee:</label>
+                    <select id="assignee">
+                        <option value="">Select assignee...</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Priority:</label>
+                    <select id="priority">
+                        <option value="Low">Low</option>
+                        <option value="Medium" selected>Medium</option>
+                        <option value="High">High</option>
+                        <option value="Critical">Critical</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Start Date:</label>
+                    <input type="date" id="startDate">
+                </div>
+                <div class="form-group">
+                    <label>End Date:</label>
+                    <input type="date" id="endDate">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Dependencies (Task IDs):</label>
+                <input type="text" id="dependencies" placeholder="e.g., TSK001, TSK002">
+            </div>
+
+            <button class="btn" onclick="createTask()">Create Task</button>
+            <div id="createTaskResult"></div>
+        </div>
+    </div>
+
+    <!-- Team Tab -->
+    <div id="team-tab" class="tab-content">
+        <div class="section">
+            <div class="section-title">
+                <span class="icon">👥</span>
+                Team Overview
+                <button class="btn btn-small" onclick="loadTeam()" style="margin-left: auto;">Refresh</button>
+            </div>
+
+            <div id="teamContainer" class="loading">
+                Loading team members...
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let tasks = [];
+        let teamMembers = [];
+
+        // Initialize the sidebar
+        document.addEventListener('DOMContentLoaded', function() {
+            loadDashboard();
+            loadTasks();
+            loadTeam();
+
+            // Set default dates
+            const today = new Date();
+            const nextWeek = new Date(today.getTime() + 7 * 24 * 60 * 60 * 1000);
+
+            document.getElementById('startDate').value = today.toISOString().split('T')[0];
+            document.getElementById('endDate').value = nextWeek.toISOString().split('T')[0];
+        });
+
+        // Tab management
+        function showTab(tabName) {
+            // Hide all tabs
+            const tabs = document.querySelectorAll('.tab-content');
+            tabs.forEach(tab => tab.classList.remove('active'));
+
+            const tabButtons = document.querySelectorAll('.tab');
+            tabButtons.forEach(btn => btn.classList.remove('active'));
+
+            // Show selected tab
+            document.getElementById(tabName + '-tab').classList.add('active');
+            event.target.classList.add('active');
+
+            if (tabName === 'tasks') {
+                loadTasks();
+            } else if (tabName === 'team') {
+                loadTeam();
+            } else if (tabName === 'create') {
+                populateAssigneeSelect();
+            }
+        }
+
+        // Load dashboard data
+        function loadDashboard() {
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (result.success) {
+                        const summary = result.summary;
+                        document.getElementById('totalTasks').textContent = summary.totalTasks;
+                        document.getElementById('completedTasks').textContent = summary.completedTasks;
+                        document.getElementById('inProgressTasks').textContent = summary.inProgressTasks;
+                        document.getElementById('overdueTasks').textContent = summary.overdueTasks;
+                        document.getElementById('averageProgress').textContent = summary.averageProgress.toFixed(1) + '%';
+                    }
+                })
+                .withFailureHandler(console.error)
+                .getProjectSummary();
+        }
+
+        // Load tasks
+        function loadTasks() {
+            document.getElementById('tasksContainer').innerHTML = '<div class="loading">Loading tasks...</div>';
+
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (result.success) {
+                        tasks = result.tasks;
+                        displayTasks(result.tasks);
+                    } else {
+                        showError('tasksContainer', result.error);
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    showError('tasksContainer', error.toString());
+                })
+                .getTasks();
+        }
+
+        function displayTasks(taskList) {
+            const container = document.getElementById('tasksContainer');
+
+            if (taskList.length === 0) {
+                container.innerHTML = '<div style="text-align: center; color: #666; padding: 20px;">No tasks yet. Create your first task to get started.</div>';
+                return;
+            }
+
+            let html = '';
+            const today = new Date();
+
+            taskList.forEach(task => {
+                const endDate = new Date(task['End Date']);
+                const isOverdue = endDate < today && task.Status !== 'Completed';
+                const progress = (task['Progress %'] || 0) * 100;
+
+                const statusClass = task.Status.toLowerCase().replace(/\s+/g, '-');
+                const priorityClass = task.Priority.toLowerCase();
+
+                html += `
+                    <div class="task-item ${isOverdue ? 'overdue' : ''}">
+                        <div class="task-header">
+                            <div>
+                                <span class="task-name">${task['Task Name']}</span>
+                                <span class="priority-badge priority-${priorityClass}">${task.Priority}</span>
+                            </div>
+                            <span class="task-status status-${statusClass}">${task.Status}</span>
+                        </div>
+                        <div class="task-details">
+                            <strong>Assignee:</strong> ${task.Assignee}<br>
+                            <strong>Duration:</strong> ${task['Duration (Days)']} days<br>
+                            <strong>Dates:</strong> ${new Date(task['Start Date']).toLocaleDateString()} - ${new Date(task['End Date']).toLocaleDateString()}
+                        </div>
+                        <div class="task-details">${task.Description}</div>
+                        <div style="margin-top: 8px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                                <span style="font-size: 12px; color: #666;">Progress</span>
+                                <span style="font-size: 12px; font-weight: bold;">${progress.toFixed(0)}%</span>
+                            </div>
+                            <div class="progress-bar">
+                                <div class="progress-fill" style="width: ${progress}%"></div>
+                            </div>
+                        </div>
+                        <div style="margin-top: 8px;">
+                            <input type="range" min="0" max="100" value="${progress}"
+                                   onchange="updateTaskProgress('${task['Task ID']}', this.value)"
+                                   style="width: 70%; margin-right: 8px;">
+                            <select onchange="updateTaskStatus('${task['Task ID']}', this.value)" style="width: 25%; padding: 4px; font-size: 12px;">
+                                <option value="Not Started" ${task.Status === 'Not Started' ? 'selected' : ''}>Not Started</option>
+                                <option value="In Progress" ${task.Status === 'In Progress' ? 'selected' : ''}>In Progress</option>
+                                <option value="Completed" ${task.Status === 'Completed' ? 'selected' : ''}>Completed</option>
+                                <option value="On Hold" ${task.Status === 'On Hold' ? 'selected' : ''}>On Hold</option>
+                            </select>
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+        }
+
+        // Load team members
+        function loadTeam() {
+            document.getElementById('teamContainer').innerHTML = '<div class="loading">Loading team...</div>';
+
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (result.success) {
+                        teamMembers = result.members;
+                        displayTeam(result.members);
+                        populateAssigneeSelect();
+                    } else {
+                        showError('teamContainer', result.error);
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    showError('teamContainer', error.toString());
+                })
+                .getTeamMembers();
+        }
+
+        function displayTeam(members) {
+            const container = document.getElementById('teamContainer');
+
+            if (members.length === 0) {
+                container.innerHTML = '<div style="text-align: center; color: #666; padding: 20px;">No team members yet. Set up your project first.</div>';
+                return;
+            }
+
+            let html = '';
+            members.forEach(member => {
+                const workload = (member['Workload %'] || 0) * 100;
+
+                html += `
+                    <div class="team-member">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <div>
+                                <div class="member-name">${member.Name}</div>
+                                <div style="font-size: 12px; color: #666;">${member.Role} • ${member.Department}</div>
+                            </div>
+                            <div style="text-align: right;">
+                                <div style="font-size: 12px; font-weight: bold;">${member['Active Tasks']} tasks</div>
+                                <div style="font-size: 11px; color: #666;">Workload: ${workload.toFixed(0)}%</div>
+                            </div>
+                        </div>
+                        <div class="workload-bar">
+                            <div class="workload-fill" style="width: ${Math.min(workload, 100)}%"></div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+        }
+
+        function populateAssigneeSelect() {
+            const select = document.getElementById('assignee');
+            select.innerHTML = '<option value="">Select assignee...</option>';
+
+            teamMembers.forEach(member => {
+                const option = new Option(member.Name, member.Name);
+                select.add(option);
+            });
+        }
+
+        // Create new task
+        function createTask() {
+            const taskData = {
+                taskName: document.getElementById('taskName').value,
+                description: document.getElementById('taskDescription').value,
+                assignee: document.getElementById('assignee').value,
+                priority: document.getElementById('priority').value,
+                startDate: document.getElementById('startDate').value,
+                endDate: document.getElementById('endDate').value,
+                dependencies: document.getElementById('dependencies').value
+            };
+
+            // Validate required fields
+            if (!taskData.taskName || !taskData.assignee || !taskData.startDate || !taskData.endDate) {
+                showError('createTaskResult', 'Please fill in all required fields');
+                return;
+            }
+
+            document.getElementById('createTaskResult').innerHTML = '<div class="loading">Creating task...</div>';
+
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (result.success) {
+                        showSuccess('createTaskResult', result.message);
+                        // Clear form
+                        document.getElementById('taskName').value = '';
+                        document.getElementById('taskDescription').value = '';
+                        document.getElementById('assignee').value = '';
+                        document.getElementById('dependencies').value = '';
+
+                        loadDashboard();
+                        loadTasks();
+                    } else {
+                        showError('createTaskResult', result.error);
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    showError('createTaskResult', error.toString());
+                })
+                .createTask(taskData);
+        }
+
+        // Update task progress
+        function updateTaskProgress(taskId, progress) {
+            const status = progress == 100 ? 'Completed' : progress > 0 ? 'In Progress' : 'Not Started';
+
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (result.success) {
+                        loadDashboard();
+                        loadTasks();
+                    } else {
+                        alert('Error updating progress: ' + result.error);
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    alert('Error updating progress: ' + error.toString());
+                })
+                .updateTaskProgress(taskId, parseInt(progress), status);
+        }
+
+        function updateTaskStatus(taskId, status) {
+            const progress = status === 'Completed' ? 100 : status === 'In Progress' ? 50 : 0;
+
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (result.success) {
+                        loadDashboard();
+                        loadTasks();
+                    } else {
+                        alert('Error updating status: ' + result.error);
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    alert('Error updating status: ' + error.toString());
+                })
+                .updateTaskProgress(taskId, progress, status);
+        }
+
+        // Generate Gantt chart
+        function generateGantt() {
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (result.success) {
+                        showSuccess('dashboard-tab', result.message);
+                    } else {
+                        showError('dashboard-tab', result.error);
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    showError('dashboard-tab', error.toString());
+                })
+                .generateGanttChart();
+        }
+
+        // Setup project
+        function setupProject() {
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (result.success) {
+                        showSuccess('dashboard-tab', result.message);
+                        loadDashboard();
+                        loadTasks();
+                        loadTeam();
+                    } else {
+                        showError('dashboard-tab', result.error);
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    showError('dashboard-tab', error.toString());
+                })
+                .setupProject();
+        }
+
+        // Utility functions
+        function showSuccess(elementId, message) {
+            const element = document.getElementById(elementId);
+            const successDiv = document.createElement('div');
+            successDiv.className = 'success';
+            successDiv.textContent = message;
+            element.appendChild(successDiv);
+            setTimeout(() => successDiv.remove(), 3000);
+        }
+
+        function showError(elementId, error) {
+            const element = document.getElementById(elementId);
+            const errorDiv = document.createElement('div');
+            errorDiv.className = 'error';
+            errorDiv.textContent = typeof error === 'string' ? error : error.message || error.toString();
+            element.appendChild(errorDiv);
+            setTimeout(() => errorDiv.remove(), 5000);
+        }
+    </script>
+</body>
+</html>
