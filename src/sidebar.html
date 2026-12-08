@@ -34,11 +34,11 @@
 
         .tab {
             flex: 1;
-            padding: 12px 8px;
+            padding: 10px 2px;
             background: #f8f9fa;
             border: none;
             cursor: pointer;
-            font-size: 13px;
+            font-size: 12px;
         }
 
         .tab.active {
@@ -146,7 +146,7 @@
         .priority-badge {
             padding: 2px 6px;
             border-radius: 4px;
-            font-size: 10px;
+            font-size: 11px;
             font-weight: bold;
             margin-left: 4px;
         }
@@ -299,6 +299,79 @@
             gap: 8px;
             margin-bottom: 16px;
         }
+
+        .plan-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 6px;
+            padding: 6px 8px;
+            border-left: 3px solid #e0e0e0;
+            background: #fafafa;
+            border-radius: 4px;
+            margin-bottom: 6px;
+            font-size: 12px;
+        }
+
+        .plan-row.critical {
+            border-left-color: #d32f2f;
+            background: #fff5f5;
+        }
+
+        .plan-row .plan-name {
+            font-weight: bold;
+            color: #333;
+            word-break: break-word;
+        }
+
+        .plan-row .plan-meta {
+            color: #666;
+            white-space: nowrap;
+            font-size: 11px;
+        }
+
+        .issue {
+            font-size: 12px;
+            padding: 6px 8px;
+            border-radius: 4px;
+            margin-bottom: 6px;
+            background: #fff3e0;
+            color: #a1490a;
+            word-break: break-word;
+        }
+
+        .issue.blocking {
+            background: #ffebee;
+            color: #c62828;
+        }
+
+        .all-clear {
+            font-size: 12px;
+            color: #388e3c;
+        }
+
+        .dep-list {
+            max-height: 180px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 6px;
+            background: white;
+        }
+
+        .dep-list label {
+            display: block;
+            font-weight: normal;
+            font-size: 12px;
+            padding: 2px 0;
+            word-break: break-word;
+        }
+
+        .hint {
+            font-size: 11px;
+            color: #666;
+            margin-bottom: 8px;
+        }
     </style>
 </head>
 <body>
@@ -313,7 +386,8 @@
     <div class="tabs">
         <button class="tab active" onclick="showTab('dashboard')">Dashboard</button>
         <button class="tab" onclick="showTab('tasks')">Tasks</button>
-        <button class="tab" onclick="showTab('create')">Create Task</button>
+        <button class="tab" onclick="showTab('plan')">Plan</button>
+        <button class="tab" onclick="showTab('create')">Create</button>
         <button class="tab" onclick="showTab('team')">Team</button>
     </div>
 
@@ -369,6 +443,62 @@
         </div>
     </div>
 
+    <!-- Plan Tab -->
+    <div id="plan-tab" class="tab-content">
+        <div class="section">
+            <div class="section-title">
+                <span class="icon">🧭</span>
+                Critical Path
+                <button class="btn btn-small" onclick="loadPlan()" style="margin-left: auto;">Refresh</button>
+            </div>
+            <div id="criticalPathContainer" class="loading">Loading plan...</div>
+            <button class="btn" onclick="drawGanttChart()">Draw Gantt Chart</button>
+            <button class="btn btn-secondary" onclick="writeCriticalPathReport()">Write Critical Path Sheet</button>
+            <div id="planActionResult"></div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">
+                <span class="icon">⚠️</span>
+                Dependency Problems
+            </div>
+            <div id="dependencyIssues" class="loading">Checking dependencies...</div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">
+                <span class="icon">🔗</span>
+                Edit Dependencies
+            </div>
+            <div class="hint">Pick a task, then tick every task it has to wait for.</div>
+
+            <div class="form-group">
+                <label for="depTaskSelect">Task:</label>
+                <select id="depTaskSelect" onchange="renderDependencyChoices()">
+                    <option value="">Select a task...</option>
+                </select>
+            </div>
+
+            <div class="form-group" role="group" aria-labelledby="depChoicesHeading">
+                <div id="depChoicesHeading" style="margin-bottom:4px;font-weight:bold;font-size:13px;">Waits on:</div>
+                <div class="dep-list" id="depChoices">
+                    <span style="font-size:12px;color:#666;">Select a task first.</span>
+                </div>
+            </div>
+
+            <button class="btn" onclick="saveDependencies()">Save Dependencies</button>
+            <div id="depResult"></div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">
+                <span class="icon">👤</span>
+                Workload by Assignee
+            </div>
+            <div id="workloadContainer" class="loading">Loading workload...</div>
+        </div>
+    </div>
+
     <!-- Create Task Tab -->
     <div id="create-tab" class="tab-content">
         <div class="section">
@@ -378,24 +508,24 @@
             </div>
 
             <div class="form-group">
-                <label>Task Name:</label>
+                <label for="taskName">Task Name:</label>
                 <input type="text" id="taskName" placeholder="Enter task name">
             </div>
 
             <div class="form-group">
-                <label>Description:</label>
+                <label for="taskDescription">Description:</label>
                 <textarea id="taskDescription" rows="3" placeholder="Describe the task..."></textarea>
             </div>
 
             <div class="form-row">
                 <div class="form-group">
-                    <label>Assignee:</label>
+                    <label for="assignee">Assignee:</label>
                     <select id="assignee">
                         <option value="">Select assignee...</option>
                     </select>
                 </div>
                 <div class="form-group">
-                    <label>Priority:</label>
+                    <label for="priority">Priority:</label>
                     <select id="priority">
                         <option value="Low">Low</option>
                         <option value="Medium" selected>Medium</option>
@@ -407,17 +537,17 @@
 
             <div class="form-row">
                 <div class="form-group">
-                    <label>Start Date:</label>
+                    <label for="startDate">Start Date:</label>
                     <input type="date" id="startDate">
                 </div>
                 <div class="form-group">
-                    <label>End Date:</label>
+                    <label for="endDate">End Date:</label>
                     <input type="date" id="endDate">
                 </div>
             </div>
 
             <div class="form-group">
-                <label>Dependencies (Task IDs):</label>
+                <label for="dependencies">Dependencies (Task IDs):</label>
                 <input type="text" id="dependencies" placeholder="e.g., TSK001, TSK002">
             </div>
 
@@ -444,6 +574,9 @@
     <script>
         let tasks = [];
         let teamMembers = [];
+        let plan = {};
+
+        function escapeHtml(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 
         // Initialize the sidebar
         document.addEventListener('DOMContentLoaded', function() {
@@ -478,7 +611,245 @@
                 loadTeam();
             } else if (tabName === 'create') {
                 populateAssigneeSelect();
+            } else if (tabName === 'plan') {
+                loadPlan();
             }
+        }
+
+        // ---- Plan tab: critical path, dependency problems, workload ----
+
+        function loadPlan() {
+            document.getElementById('criticalPathContainer').innerHTML = '<div class="loading">Loading plan...</div>';
+            document.getElementById('dependencyIssues').innerHTML = '<div class="loading">Checking dependencies...</div>';
+            document.getElementById('workloadContainer').innerHTML = '<div class="loading">Loading workload...</div>';
+
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (!result.success) {
+                        showError('criticalPathContainer', result.error);
+                        document.getElementById('dependencyIssues').innerHTML = '';
+                        document.getElementById('workloadContainer').innerHTML = '';
+                        return;
+                    }
+                    plan = result;
+                    renderCriticalPath(result);
+                    renderDependencyIssues(result);
+                    renderWorkload(result.workload);
+                    populateDependencyTaskSelect(result.nodes);
+                })
+                .withFailureHandler(function(error) {
+                    showError('criticalPathContainer', error.toString());
+                })
+                .getProjectPlan();
+        }
+
+        function renderCriticalPath(result) {
+            const container = document.getElementById('criticalPathContainer');
+
+            if (!result.taskCount) {
+                container.innerHTML = '<div style="font-size:12px;color:#666;">No tasks yet, so there is nothing to schedule.</div>';
+                return;
+            }
+            if (result.hasCycle) {
+                container.innerHTML = '<div class="issue blocking">These tasks wait on each other in a circle, so no schedule exists: '
+                    + escapeHtml(result.cycleMembers.join(', '))
+                    + '. Fix the loop in the Edit Dependencies section below.</div>';
+                return;
+            }
+
+            let html = '<div class="metric-card"><div class="metric-value">'
+                + escapeHtml(result.projectDuration)
+                + '</div><div class="metric-label">Days from first start to last finish</div></div>';
+
+            html += '<div class="hint">'
+                + escapeHtml(result.criticalPath.length) + ' of ' + escapeHtml(result.taskCount)
+                + ' tasks have zero slack. Delay any of them and the whole project slips.</div>';
+
+            if (!result.criticalPath.length) {
+                html += '<div style="font-size:12px;color:#666;">No task has zero slack.</div>';
+            } else {
+                result.criticalPath.forEach(function(node) {
+                    html += '<div class="plan-row critical">'
+                        + '<span class="plan-name">' + escapeHtml(node.id) + ' — ' + escapeHtml(node.name) + '</span>'
+                        + '<span class="plan-meta">day ' + escapeHtml(node.earliestStart)
+                        + '–' + escapeHtml(node.earliestFinish) + '</span>'
+                        + '</div>';
+                });
+            }
+
+            const slackRows = result.nodes.filter(function(n) { return !n.critical; });
+            if (slackRows.length) {
+                html += '<div class="hint" style="margin-top:10px;">Tasks with slack</div>';
+                slackRows.forEach(function(node) {
+                    html += '<div class="plan-row">'
+                        + '<span class="plan-name">' + escapeHtml(node.id) + ' — ' + escapeHtml(node.name) + '</span>'
+                        + '<span class="plan-meta">' + escapeHtml(node.slack) + 'd slack</span>'
+                        + '</div>';
+                });
+            }
+
+            container.innerHTML = html;
+        }
+
+        function renderDependencyIssues(result) {
+            const container = document.getElementById('dependencyIssues');
+            let html = '';
+
+            if (result.hasCycle) {
+                html += '<div class="issue blocking">Circular dependency: '
+                    + escapeHtml(result.cycleMembers.join(', ')) + '</div>';
+            }
+            result.selfReferences.forEach(function(id) {
+                html += '<div class="issue blocking">' + escapeHtml(id) + ' lists itself as a dependency.</div>';
+            });
+            result.missingDependencies.forEach(function(m) {
+                html += '<div class="issue">' + escapeHtml(m.taskId) + ' (' + escapeHtml(m.taskName)
+                    + ') waits on ' + escapeHtml(m.missingId) + ', which is not a task on this sheet.</div>';
+            });
+            result.scheduleViolations.forEach(function(v) {
+                html += '<div class="issue">' + escapeHtml(v.taskId) + ' starts ' + escapeHtml(v.plannedStart)
+                    + ' but waits on ' + escapeHtml(v.dependsOn) + ', which finishes '
+                    + escapeHtml(v.predecessorEnd) + '.</div>';
+            });
+
+            if (!html) {
+                html = '<div class="all-clear">No dependency problems found.</div>';
+            }
+            container.innerHTML = html;
+        }
+
+        function renderWorkload(workload) {
+            const container = document.getElementById('workloadContainer');
+
+            if (!workload || !workload.length) {
+                container.innerHTML = '<div style="font-size:12px;color:#666;">No tasks to count.</div>';
+                return;
+            }
+
+            let html = '';
+            workload.forEach(function(w) {
+                html += '<div class="team-member">'
+                    + '<div class="member-name">' + escapeHtml(w.assignee) + '</div>'
+                    + '<div style="font-size:12px;color:#666;">'
+                    + escapeHtml(w.openTasks) + ' open · ' + escapeHtml(w.completedTasks) + ' done · '
+                    + escapeHtml(w.overdueTasks) + ' overdue</div>'
+                    + '<div style="font-size:11px;color:#666;">' + escapeHtml(w.openDays)
+                    + ' scheduled days still open</div>'
+                    + '</div>';
+            });
+            container.innerHTML = html;
+        }
+
+        function populateDependencyTaskSelect(nodes) {
+            const select = document.getElementById('depTaskSelect');
+            const previous = select.value;
+            select.innerHTML = '<option value="">Select a task...</option>';
+
+            (nodes || []).forEach(function(node) {
+                select.add(new Option(node.id + ' — ' + node.name, node.id));
+            });
+            if (previous) select.value = previous;
+            renderDependencyChoices();
+        }
+
+        function renderDependencyChoices() {
+            const container = document.getElementById('depChoices');
+            const selectedId = document.getElementById('depTaskSelect').value;
+
+            if (!selectedId || !plan.nodes) {
+                container.innerHTML = '<span style="font-size:12px;color:#666;">Select a task first.</span>';
+                return;
+            }
+
+            const selected = plan.nodes.filter(function(n) { return n.id === selectedId; })[0];
+            const current = selected ? selected.dependsOn : [];
+            const others = plan.nodes.filter(function(n) { return n.id !== selectedId; });
+
+            if (!others.length) {
+                container.innerHTML = '<span style="font-size:12px;color:#666;">There is no other task to wait for.</span>';
+                return;
+            }
+
+            let html = '';
+            others.forEach(function(node, i) {
+                const inputId = 'depOpt' + i;
+                const checked = current.indexOf(node.id) !== -1 ? ' checked' : '';
+                html += '<label for="' + escapeHtml(inputId) + '">'
+                    + '<input type="checkbox" id="' + escapeHtml(inputId) + '" value="'
+                    + escapeHtml(node.id) + '"' + checked + '> '
+                    + escapeHtml(node.id) + ' — ' + escapeHtml(node.name)
+                    + '</label>';
+            });
+            container.innerHTML = html;
+        }
+
+        function saveDependencies() {
+            const taskId = document.getElementById('depTaskSelect').value;
+            if (!taskId) {
+                showError('depResult', 'Select a task first.');
+                return;
+            }
+
+            const chosen = [];
+            const boxes = document.querySelectorAll('#depChoices input[type=checkbox]');
+            boxes.forEach(function(box) { if (box.checked) chosen.push(box.value); });
+
+            document.getElementById('depResult').innerHTML = '<div class="loading">Saving...</div>';
+
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    document.getElementById('depResult').innerHTML = '';
+                    if (result.success) {
+                        showSuccess('depResult', result.message);
+                        loadPlan();
+                        loadTasks();
+                    } else {
+                        showError('depResult', result.error);
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    document.getElementById('depResult').innerHTML = '';
+                    showError('depResult', error.toString());
+                })
+                .setTaskDependencies(taskId, chosen);
+        }
+
+        function drawGanttChart() {
+            document.getElementById('planActionResult').innerHTML = '<div class="loading">Drawing chart...</div>';
+
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    document.getElementById('planActionResult').innerHTML = '';
+                    if (result.success) {
+                        showSuccess('planActionResult', result.message);
+                    } else {
+                        showError('planActionResult', result.error);
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    document.getElementById('planActionResult').innerHTML = '';
+                    showError('planActionResult', error.toString());
+                })
+                .generateGanttChart();
+        }
+
+        function writeCriticalPathReport() {
+            document.getElementById('planActionResult').innerHTML = '<div class="loading">Building report...</div>';
+
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    document.getElementById('planActionResult').innerHTML = '';
+                    if (result.success) {
+                        showSuccess('planActionResult', result.message);
+                    } else {
+                        showError('planActionResult', result.error);
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    document.getElementById('planActionResult').innerHTML = '';
+                    showError('planActionResult', error.toString());
+                })
+                .createCriticalPathReport();
         }
 
         // Load dashboard data
@@ -540,17 +911,17 @@
                     <div class="task-item ${isOverdue ? 'overdue' : ''}">
                         <div class="task-header">
                             <div>
-                                <span class="task-name">${task['Task Name']}</span>
-                                <span class="priority-badge priority-${priorityClass}">${task.Priority}</span>
+                                <span class="task-name">${escapeHtml(task['Task Name'])}</span>
+                                <span class="priority-badge priority-${escapeHtml(priorityClass)}">${escapeHtml(task.Priority)}</span>
                             </div>
-                            <span class="task-status status-${statusClass}">${task.Status}</span>
+                            <span class="task-status status-${escapeHtml(statusClass)}">${escapeHtml(task.Status)}</span>
                         </div>
                         <div class="task-details">
-                            <strong>Assignee:</strong> ${task.Assignee}<br>
-                            <strong>Duration:</strong> ${task['Duration (Days)']} days<br>
+                            <strong>Assignee:</strong> ${escapeHtml(task.Assignee)}<br>
+                            <strong>Duration:</strong> ${escapeHtml(task['Duration (Days)'])} days<br>
                             <strong>Dates:</strong> ${new Date(task['Start Date']).toLocaleDateString()} - ${new Date(task['End Date']).toLocaleDateString()}
                         </div>
-                        <div class="task-details">${task.Description}</div>
+                        <div class="task-details">${escapeHtml(task.Description)}</div>
                         <div style="margin-top: 8px;">
                             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
                                 <span style="font-size: 12px; color: #666;">Progress</span>
@@ -562,9 +933,9 @@
                         </div>
                         <div style="margin-top: 8px;">
                             <input type="range" min="0" max="100" value="${progress}"
-                                   onchange="updateTaskProgress('${task['Task ID']}', this.value)"
+                                   onchange="updateTaskProgress(${escapeHtml(JSON.stringify(String(task['Task ID'])))}, this.value)"
                                    style="width: 70%; margin-right: 8px;">
-                            <select onchange="updateTaskStatus('${task['Task ID']}', this.value)" style="width: 25%; padding: 4px; font-size: 12px;">
+                            <select onchange="updateTaskStatus(${escapeHtml(JSON.stringify(String(task['Task ID'])))}, this.value)" style="width: 25%; padding: 4px; font-size: 12px;">
                                 <option value="Not Started" ${task.Status === 'Not Started' ? 'selected' : ''}>Not Started</option>
                                 <option value="In Progress" ${task.Status === 'In Progress' ? 'selected' : ''}>In Progress</option>
                                 <option value="Completed" ${task.Status === 'Completed' ? 'selected' : ''}>Completed</option>
@@ -614,11 +985,11 @@
                     <div class="team-member">
                         <div style="display: flex; justify-content: space-between; align-items: center;">
                             <div>
-                                <div class="member-name">${member.Name}</div>
-                                <div style="font-size: 12px; color: #666;">${member.Role} • ${member.Department}</div>
+                                <div class="member-name">${escapeHtml(member.Name)}</div>
+                                <div style="font-size: 12px; color: #666;">${escapeHtml(member.Role)} • ${escapeHtml(member.Department)}</div>
                             </div>
                             <div style="text-align: right;">
-                                <div style="font-size: 12px; font-weight: bold;">${member['Active Tasks']} tasks</div>
+                                <div style="font-size: 12px; font-weight: bold;">${escapeHtml(member['Active Tasks'])} tasks</div>
                                 <div style="font-size: 11px; color: #666;">Workload: ${workload.toFixed(0)}%</div>
                             </div>
                         </div>

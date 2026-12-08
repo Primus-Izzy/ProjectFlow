@@ -10,12 +10,16 @@ ProjectFlow is a Google Sheets add-on designed for simple project planning and t
 
 *   **Task Management:**
     *   Create and manage tasks with details like task name, description, assignee, start date, end date, and status.
+*   **Dependencies:**
+    *   Each task lists the task IDs it waits on. Unknown IDs are refused when the task is created or edited, and an edit that would close a loop is rejected with the tasks involved named.
+*   **Critical path:**
+    *   The critical path method runs over the dependency graph: earliest and latest start/finish per task, slack, and the zero-slack chain. Written to a "Critical Path" sheet or shown in the sidebar's Plan tab. Tasks planned to start before something they wait on has finished are reported rather than quietly rescheduled.
 *   **Gantt Chart Visualization:**
-    *   Automatically generate a visual Gantt chart from your task data, showing task durations and dependencies.
+    *   A real stacked bar chart on the "Gantt Chart" sheet, built with the Sheets charting API: an invisible first series positions each bar at its offset from the project start, the visible second series is the task's duration.
 *   **Progress Tracking:**
     *   Track the progress of individual tasks and the overall project.
 *   **Team Collaboration:**
-    *   Assign tasks to team members and track their progress.
+    *   Assign tasks to team members; workload per assignee (open tasks, completed, overdue, scheduled days still open) is counted from the task rows themselves.
 
 ## 3. Technical Stack
 
