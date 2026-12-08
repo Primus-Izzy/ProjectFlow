@@ -1,0 +1,66 @@
+{
+  "name": "ProjectFlow",
+  "tagline": "Plan projects in Google Sheets: tasks, dependencies, critical path, Gantt chart",
+  "shortDescription": "Project planning in your spreadsheet: tasks with dates and dependencies, the critical path, a Gantt chart, progress tracking, team workload, milestones and a live dashboard.",
+  "description": "ProjectFlow turns a Google Sheets spreadsheet into a simple project planner. One click sets up sheets for tasks, team members, milestones and a dashboard, with drop-down lists, date formats and a few clearly marked example rows. Existing sheets are never overwritten, and running setup again changes nothing.\n\nCreate tasks from the sidebar with dates, an assignee, a priority and the tasks they wait on, or type them straight into the sheet. Update progress with a slider and change statuses from the task list; finishing a task, putting it on hold or cancelling it is reflected everywhere. Task IDs are never reused, even after rows are deleted.\n\nThe Plan tab works out the critical path: how many days the project takes when every task starts as soon as what it waits on is finished, which tasks have no slack and how much slack the others have. It lists dependency problems such as loops, unknown task IDs and tasks planned to start before what they wait on finishes, and lets you edit each task's dependencies while refusing loops. A Critical Path Report writes the whole analysis to its own sheet.\n\nCreate Gantt Chart draws a stacked bar chart of your tasks on its own sheet, with the critical path in red. The dashboard shows completed, in-progress and overdue tasks, average progress, what is due in the next seven days and how your milestones are doing, and the team view shows each person's open and overdue tasks against the capacity you set.\n\nEverything stays in your spreadsheet: ProjectFlow only accesses the file you use it in and sends nothing outside your Google account.",
+  "category": "Task management",
+  "features": [
+    "One-click setup of task, team, milestone and dashboard sheets that never overwrites existing data",
+    "Create tasks with dates, assignee, priority and dependencies; IDs are never reused",
+    "Progress slider and status menu for every task, with consistent status rules",
+    "Critical path with project length, zero-slack tasks and the slack of every other task",
+    "Dependency editor that refuses loops, and a list of dependency problems",
+    "Gantt chart drawn as a stacked bar chart, with the critical path in red",
+    "Critical Path Report sheet with earliest and latest start and finish for every task",
+    "Dashboard with completed, in-progress and overdue tasks, average progress and tasks due this week",
+    "Milestones with days left and overdue warnings",
+    "Team workload against each person's capacity, and workload by assignee",
+    "Task filters by status and person",
+    "All data stays in the spreadsheet's own sheets"
+  ],
+  "howToUse": [
+    "Open Extensions > ProjectFlow > Setup Project to create the project sheets.",
+    "Open Extensions > ProjectFlow > Open Project Manager.",
+    "Add tasks in the Create tab (or type them into the Tasks sheet), with the IDs of the tasks they wait on.",
+    "Update progress and status in the Tasks tab, or use Extensions > ProjectFlow > Update Progress.",
+    "Open the Plan tab to see the critical path and dependency problems, and edit dependencies there.",
+    "Add your team in the Team tab and set each person's capacity.",
+    "Use Create Gantt Chart or Critical Path Report to write the chart or the analysis to its own sheet."
+  ],
+  "scopes": [
+    {
+      "scope": "https://www.googleapis.com/auth/spreadsheets.currentonly",
+      "why": "Creates and updates the project sheets (tasks, team, milestones, dashboard, Gantt chart and critical path report) in the spreadsheet where the add-on is used. No other files are accessed."
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/script.container.ui",
+      "why": "Shows the ProjectFlow menu, sidebar and messages inside Google Sheets."
+    }
+  ],
+  "dataUse": [
+    "ProjectFlow reads and writes only the spreadsheet in which it is used.",
+    "Tasks, team members, milestones, the dashboard, the Gantt chart and the critical path report are stored as sheets in that spreadsheet.",
+    "A counter that keeps task and member IDs unique is stored in the spreadsheet's document properties.",
+    "No data is sent outside Google: the add-on calls no external services and its sidebar loads no third-party resources."
+  ],
+  "externalServices": [],
+  "keywords": [
+    "project management",
+    "gantt chart",
+    "critical path",
+    "task tracker",
+    "project planner",
+    "dependencies",
+    "milestones",
+    "team workload",
+    "progress tracking",
+    "google sheets"
+  ],
+  "screenshot": {
+    "open": "openSidebar",
+    "sheet": "Tasks",
+    "setup": [
+      { "eval": "(function () { var tz = SpreadsheetApp.getActive().getSpreadsheetTimeZone(); var day = function (n) { return Utilities.formatDate(new Date(Date.now() + n * 86400000), tz, 'yyyy-MM-dd'); }; createTask({ taskName: 'Example: Write the user guide', assignee: 'Example: Sam', priority: 'Medium', startDate: day(6), endDate: day(12), dependencies: 'TSK002' }); createTask({ taskName: 'Example: Build the first release', assignee: 'Example: Alex', priority: 'Critical', startDate: day(19), endDate: day(30), dependencies: 'TSK003, TSK004' }); })()" }
+    ]
+  }
+}

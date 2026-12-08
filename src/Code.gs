@@ -3,6 +3,27 @@
  * Author: Isreal Oyarinde
  */
 
+const CONFIG = {
+  VERSION: '1.1.0',
+  SHEETS: {
+    TASKS: 'Tasks',
+    TEAM: 'Team',
+    MILESTONES: 'Milestones',
+    DASHBOARD: 'Project Dashboard'
+  },
+  HEADERS: {
+    TASKS: ['Task ID', 'Task Name', 'Description', 'Assignee', 'Start Date', 'End Date', 'Duration (Days)', 'Status', 'Priority', 'Progress %', 'Dependencies', 'Created Date'],
+    TEAM: ['Member ID', 'Name', 'Role', 'Email', 'Department', 'Capacity (tasks)'],
+    MILESTONES: ['Milestone ID', 'Milestone Name', 'Description', 'Target Date', 'Status', 'Dependencies', 'Notes']
+  },
+  HEADER_COLORS: { TASKS: '#34a853', TEAM: '#1976d2', MILESTONES: '#ff9800' },
+  TASK_STATUSES: ['Not Started', 'In Progress', 'Completed', 'On Hold', 'Cancelled'],
+  MILESTONE_STATUSES: ['Not Started', 'In Progress', 'Completed', 'At Risk'],
+  PRIORITIES: ['Low', 'Medium', 'High', 'Critical'],
+  SIDEBAR_TABS: ['dashboard', 'tasks', 'plan', 'create', 'team'],
+  LIMITS: { NAME: 200, DESCRIPTION: 5000, PERSON: 100, TEXT: 200 }
+};
+
 /**
  * Creates menu when add-on is installed
  */
@@ -11,7 +32,7 @@ function onInstall(e) {
 }
 
 /**
- * Creates custom menu in the spreadsheet
+ * Creates custom menu in the spreadsheet. Only builds the menu, so it also works in AuthMode.NONE.
  */
 function onOpen() {
   SpreadsheetApp.getUi()
@@ -27,15 +48,13 @@ function onOpen() {
 }
 
 /**
- * Opens the ProjectFlow sidebar
+ * Opens the ProjectFlow sidebar. Sidebars are always 300 pixels wide in Sheets, so no width is set.
+ * @param {string=} tab Tab to show first: dashboard, tasks, plan, create or team
  */
-function openSidebar() {
-  const html = HtmlService.createTemplateFromFile('sidebar')
-    .evaluate()
-    .setTitle('ProjectFlow')
-    .setWidth(400);
-
-  SpreadsheetApp.getUi().showSidebar(html);
+function openSidebar(tab) {
+  const template = HtmlService.createTemplateFromFile('sidebar');
+  template.initialTab = CONFIG.SIDEBAR_TABS.indexOf(tab) !== -1 ? tab : 'dashboard';
+  SpreadsheetApp.getUi().showSidebar(template.evaluate().setTitle('ProjectFlow'));
 }
 
 /**
@@ -52,464 +71,292 @@ function showHelp() {
     '• Draw a Gantt chart as a stacked bar chart in the sheet\n' +
     '• Monitor workload per assignee\n' +
     '• Track project milestones\n\n' +
-    'Use "Setup Project" to initialize your project workspace.',
+    'To start:\n' +
+    '1. Setup Project creates the Tasks, Team, Milestones and Project Dashboard sheets with a few example rows. Sheets you already have are kept.\n' +
+    '2. Open Project Manager: add tasks in Create, update progress and status in Tasks, see the critical path and edit dependencies in Plan, add people in Team.\n' +
+    '3. Create Gantt Chart and Critical Path Report write their own sheets. Run them again after changes.\n\n' +
+    'Dates use the spreadsheet time zone (File > Settings).',
     ui.ButtonSet.OK);
 }
 
 /**
- * Sets up the project management system
+ * Menu: Setup Project. Reports what was created (or why nothing was).
  */
 function setupProject() {
-  try {
+  const result = setupProjectWorkspace();
+  const ui = getUiSafe_();
+  if (ui) {
+    ui.alert(result.success ? 'Setup Complete' : 'Setup Not Completed', result.success ? result.message : result.error, ui.ButtonSet.OK);
+  }
+  return result;
+}
+
+/**
+ * Sets up the project management system: creates the ProjectFlow sheets that are missing.
+ * Existing ProjectFlow sheets and their data are kept (missing columns are added at the end), so
+ * running setup again never erases anything. A sheet with one of these names that holds other
+ * data stops the setup before anything is created.
+ * @return {Object} Result object
+ */
+function setupProjectWorkspace() {
+  return runAction_('Error setting up the project:', () => {
     const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
-
-    const confirmation = confirmDestructiveSetup_(spreadsheet,
-      ['Tasks', 'Team', 'Milestones']);
-    if (!confirmation.proceed) {
-      return { success: false, cancelled: true, error: confirmation.message, message: confirmation.message };
+    const conflicts = ['TASKS', 'TEAM', 'MILESTONES'].filter(key => {
+      const sheet = spreadsheet.getSheetByName(CONFIG.SHEETS[key]);
+      if (!sheet || sheet.getLastRow() === 0) return false;
+      return String(sheet.getRange(1, 1).getValue()).trim() !== CONFIG.HEADERS[key][0];
+    }).map(key => CONFIG.SHEETS[key]);
+    if (conflicts.length) {
+      throw new Error(`This spreadsheet already has ${conflicts.map(name => `"${name}"`).join(', ')} with other data. ` +
+        'Rename those sheets (or move your data) and run Setup Project again; ProjectFlow does not overwrite them.');
     }
 
-    setupTasksSheet(spreadsheet);
-    setupTeamSheet(spreadsheet);
-    setupMilestonesSheet(spreadsheet);
-    setupProgressSheet(spreadsheet);
-
-    const ui = getUiSafe_();
-    if (ui) {
-      ui.alert('Setup Complete',
-        'Project workspace ready! Start creating tasks and tracking progress.',
-        ui.ButtonSet.OK);
+    const timeZone = userTimeZone_();
+    const created = [];
+    const activeSheet = spreadsheet.getActiveSheet();
+    ['TASKS', 'TEAM', 'MILESTONES'].forEach(key => {
+      const existing = spreadsheet.getSheetByName(CONFIG.SHEETS[key]);
+      if (existing && existing.getLastRow() > 0) {
+        ensureHeaders_(existing, CONFIG.HEADERS[key]);
+        return;
+      }
+      const sheet = existing || spreadsheet.insertSheet(CONFIG.SHEETS[key]);
+      formatSheet_(sheet, key);
+      created.push(CONFIG.SHEETS[key]);
+    });
+    addExampleRows_(created, timeZone);
+    if (!spreadsheet.getSheetByName(CONFIG.SHEETS.DASHBOARD)) {
+      setupDashboardSheet_(spreadsheet.insertSheet(CONFIG.SHEETS.DASHBOARD));
+      created.push(CONFIG.SHEETS.DASHBOARD);
     }
+    if (activeSheet) spreadsheet.setActiveSheet(activeSheet);
 
-    return { success: true, message: 'Project system setup completed' };
-  } catch (error) {
-    return { success: false, error: error.toString() };
-  }
-}
-
-/**
- * Sets up tasks management sheet
- */
-function setupTasksSheet(spreadsheet) {
-  let sheet;
-  try {
-    sheet = spreadsheet.getSheetByName('Tasks');
-    sheet.clear();
-  } catch (e) {
-    sheet = spreadsheet.insertSheet('Tasks');
-  }
-
-  const headers = [
-    'Task ID', 'Task Name', 'Description', 'Assignee', 'Start Date', 'End Date',
-    'Duration (Days)', 'Status', 'Priority', 'Progress %', 'Dependencies', 'Created Date'
-  ];
-
-  sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
-  sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
-  sheet.getRange(1, 1, 1, headers.length).setBackground('#34a853');
-  sheet.getRange(1, 1, 1, headers.length).setFontColor('white');
-
-  // Add sample tasks.
-  // Progress is a FRACTION, not a percentage: the column is formatted 0%
-  // below and updateProjectProgress stores progress / 100. Seeding whole
-  // numbers here made a brand-new project open at 10000% and 7500%.
-  const sampleTasks = [
-    [
-      'TSK001', 'Project Planning', 'Define project scope and objectives',
-      'Project Manager', new Date('2024-01-01'), new Date('2024-01-05'),
-      '=DAYS(F2,E2)+1', 'Completed', 'High', 1, '', new Date()
-    ],
-    [
-      'TSK002', 'Requirements Gathering', 'Collect and document requirements',
-      'Business Analyst', new Date('2024-01-06'), new Date('2024-01-15'),
-      '=DAYS(F3,E3)+1', 'In Progress', 'High', 0.75, 'TSK001', new Date()
-    ],
-    [
-      'TSK003', 'UI/UX Design', 'Create wireframes and mockups',
-      'Designer', new Date('2024-01-16'), new Date('2024-01-30'),
-      '=DAYS(F4,E4)+1', 'Not Started', 'Medium', 0, 'TSK002', new Date()
-    ]
-  ];
-
-  sheet.getRange(2, 1, sampleTasks.length, headers.length).setValues(sampleTasks);
-
-  // Format columns
-  sheet.getRange(2, 5, 100, 2).setNumberFormat('mm/dd/yyyy'); // Date columns
-  sheet.getRange(2, 10, 100, 1).setNumberFormat('0%'); // Progress column
-
-  // Add data validation for Status
-  const statusRange = sheet.getRange(2, 8, 100, 1);
-  const statusRule = SpreadsheetApp.newDataValidation()
-    .requireValueInList(['Not Started', 'In Progress', 'Completed', 'On Hold', 'Cancelled'])
-    .build();
-  statusRange.setDataValidation(statusRule);
-
-  // Add data validation for Priority
-  const priorityRange = sheet.getRange(2, 9, 100, 1);
-  const priorityRule = SpreadsheetApp.newDataValidation()
-    .requireValueInList(['Low', 'Medium', 'High', 'Critical'])
-    .build();
-  priorityRange.setDataValidation(priorityRule);
-
-  sheet.autoResizeColumns(1, headers.length);
-}
-
-/**
- * Sets up team members sheet
- */
-function setupTeamSheet(spreadsheet) {
-  let sheet;
-  try {
-    sheet = spreadsheet.getSheetByName('Team');
-    sheet.clear();
-  } catch (e) {
-    sheet = spreadsheet.insertSheet('Team');
-  }
-
-  const headers = [
-    'Member ID', 'Name', 'Role', 'Email', 'Department', 'Active Tasks', 'Workload %'
-  ];
-
-  sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
-  sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
-  sheet.getRange(1, 1, 1, headers.length).setBackground('#1976d2');
-  sheet.getRange(1, 1, 1, headers.length).setFontColor('white');
-
-  // Add sample team members
-  const sampleTeam = [
-    ['TM001', 'Project Manager', 'Project Manager', 'pm@company.com', 'PMO', 2, '=COUNTIFS(Tasks!D:D,B2,Tasks!H:H,"In Progress")/5'],
-    ['TM002', 'Business Analyst', 'Business Analyst', 'ba@company.com', 'IT', 1, '=COUNTIFS(Tasks!D:D,B3,Tasks!H:H,"In Progress")/3'],
-    ['TM003', 'Designer', 'UI/UX Designer', 'designer@company.com', 'Design', 1, '=COUNTIFS(Tasks!D:D,B4,Tasks!H:H,"In Progress")/2'],
-    ['TM004', 'Developer', 'Software Developer', 'dev@company.com', 'Engineering', 0, '=COUNTIFS(Tasks!D:D,B5,Tasks!H:H,"In Progress")/4']
-  ];
-
-  sheet.getRange(2, 1, sampleTeam.length, headers.length).setValues(sampleTeam);
-
-  // Format workload column
-  sheet.getRange(2, 7, 100, 1).setNumberFormat('0%');
-
-  sheet.autoResizeColumns(1, headers.length);
-}
-
-/**
- * Sets up milestones tracking sheet
- */
-function setupMilestonesSheet(spreadsheet) {
-  let sheet;
-  try {
-    sheet = spreadsheet.getSheetByName('Milestones');
-    sheet.clear();
-  } catch (e) {
-    sheet = spreadsheet.insertSheet('Milestones');
-  }
-
-  const headers = [
-    'Milestone ID', 'Milestone Name', 'Description', 'Target Date', 'Status', 'Dependencies', 'Notes'
-  ];
-
-  sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
-  sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
-  sheet.getRange(1, 1, 1, headers.length).setBackground('#ff9800');
-  sheet.getRange(1, 1, 1, headers.length).setFontColor('white');
-
-  // Add sample milestones
-  const sampleMilestones = [
-    ['MS001', 'Requirements Complete', 'All requirements documented and approved', new Date('2024-01-15'), 'In Progress', 'TSK002', ''],
-    ['MS002', 'Design Phase Complete', 'UI/UX designs finalized', new Date('2024-01-30'), 'Not Started', 'TSK003', ''],
-    ['MS003', 'Development Phase Complete', 'Core functionality implemented', new Date('2024-03-15'), 'Not Started', 'TSK004,TSK005', '']
-  ];
-
-  sheet.getRange(2, 1, sampleMilestones.length, headers.length).setValues(sampleMilestones);
-
-  // Format date column
-  sheet.getRange(2, 4, 100, 1).setNumberFormat('mm/dd/yyyy');
-
-  // Add data validation for Status
-  const statusRange = sheet.getRange(2, 5, 100, 1);
-  const statusRule = SpreadsheetApp.newDataValidation()
-    .requireValueInList(['Not Started', 'In Progress', 'Completed', 'At Risk'])
-    .build();
-  statusRange.setDataValidation(statusRule);
-
-  sheet.autoResizeColumns(1, headers.length);
-}
-
-/**
- * Sets up progress dashboard sheet
- */
-function setupProgressSheet(spreadsheet) {
-  let sheet;
-  try {
-    sheet = spreadsheet.getSheetByName('Project Dashboard');
-    sheet.clear();
-  } catch (e) {
-    sheet = spreadsheet.insertSheet('Project Dashboard');
-  }
-
-  // Project Summary Section
-  sheet.getRange(1, 1).setValue('Project Summary');
-  sheet.getRange(1, 1).setFontWeight('bold').setFontSize(14);
-
-  const summaryLabels = [
-    'Total Tasks:',
-    'Completed Tasks:',
-    'In Progress Tasks:',
-    'Overdue Tasks:',
-    'Project Progress:',
-    'Team Members:'
-  ];
-
-  const summaryFormulas = [
-    '=COUNTA(Tasks!A:A)-1',
-    '=COUNTIF(Tasks!H:H,"Completed")',
-    '=COUNTIF(Tasks!H:H,"In Progress")',
-    '=SUMPRODUCT((Tasks!F:F<TODAY())*(Tasks!H:H<>"Completed")*(Tasks!A:A<>""))',
-    '=AVERAGE(Tasks!J:J)',
-    '=COUNTA(Team!A:A)-1'
-  ];
-
-  sheet.getRange(2, 1, summaryLabels.length, 1).setValues(summaryLabels.map(label => [label]));
-  sheet.getRange(2, 2, summaryFormulas.length, 1).setValues(summaryFormulas.map(formula => [formula]));
-
-  // Format progress percentage
-  sheet.getRange(6, 2).setNumberFormat('0%');
-
-  // Task Status Distribution
-  sheet.getRange(9, 1).setValue('Task Status Distribution');
-  sheet.getRange(9, 1).setFontWeight('bold').setFontSize(14);
-
-  const statusLabels = ['Not Started:', 'In Progress:', 'Completed:', 'On Hold:'];
-  const statusFormulas = [
-    '=COUNTIF(Tasks!H:H,"Not Started")',
-    '=COUNTIF(Tasks!H:H,"In Progress")',
-    '=COUNTIF(Tasks!H:H,"Completed")',
-    '=COUNTIF(Tasks!H:H,"On Hold")'
-  ];
-
-  sheet.getRange(10, 1, statusLabels.length, 1).setValues(statusLabels.map(label => [label]));
-  sheet.getRange(10, 2, statusFormulas.length, 1).setValues(statusFormulas.map(formula => [formula]));
-
-  sheet.autoResizeColumns(1, 2);
+    return {
+      success: true,
+      created: created,
+      message: created.length ?
+        `Created ${created.join(', ')}. ${created.indexOf(CONFIG.SHEETS.TASKS) !== -1 ? 'The rows marked "Example" show how to fill them in; edit or delete them. ' : ''}Open Project Manager to add tasks.` :
+        'Your project sheets were already set up; nothing was changed.'
+    };
+  });
 }
 
 /**
  * Creates a new task
+ * @param {Object} taskData taskName, description, assignee, startDate and endDate (YYYY-MM-DD),
+ *     priority, status, progress (0-100), dependencies ("TSK001, TSK002")
+ * @return {Object} Result object
  */
 function createTask(taskData) {
-  try {
-    const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
-    const sheet = spreadsheet.getSheetByName('Tasks');
-
-    if (!sheet) {
-      return { success: false, error: 'Tasks sheet not found. Please setup project first.' };
-    }
+  return runAction_('Error creating task:', () => {
+    const data = taskData || {};
+    const table = readTable_(CONFIG.SHEETS.TASKS);
+    if (!table) throw new Error('Tasks sheet not found. Run Setup Project first.');
+    const timeZone = userTimeZone_();
+    const name = cleanText_(data.taskName, CONFIG.LIMITS.NAME, 'Task name');
+    if (!name) throw new Error('Please enter a task name.');
+    const start = parseDateInput_(data.startDate, timeZone, 'Start date', true);
+    const end = parseDateInput_(data.endDate, timeZone, 'End date', true);
+    if (dayKey_(end, timeZone) < dayKey_(start, timeZone)) throw new Error('The end date is before the start date.');
+    const progress = data.progress === undefined || data.progress === null || data.progress === '' ? 0 : parseProgress_(data.progress);
+    const status = data.status ? requireOption_(data.status, CONFIG.TASK_STATUSES, 'status') : statusForProgress_(progress, 'Not Started');
+    const priority = data.priority ? requireOption_(data.priority, CONFIG.PRIORITIES, 'priority') : 'Medium';
 
     // Dependencies are validated before the row is written: an ID that does not
     // exist is refused rather than stored and then quietly ignored by the
     // critical-path pass. A brand new task has no successors, so it cannot
     // close a loop; setTaskDependencies() is where cycles are checked.
-    const requested = parseDependencyList_(taskData.dependencies || '');
+    const requested = parseDependencyList_(data.dependencies || '').filter((id, index, all) => all.indexOf(id) === index);
     let dependencyLabel = '';
     if (requested.length) {
       const existing = readProjectTasks_();
-      if (!existing.ok) return { success: false, error: existing.error };
+      if (!existing.ok) throw new Error(existing.error);
 
       const known = {};
       existing.tasks.forEach(function(t) { known[t.id] = t; });
 
       const unknown = requested.filter(function(d) { return !known[d]; });
       if (unknown.length) {
-        return { success: false, error: 'Unknown dependency task ID: ' + unknown.join(', ') };
+        throw new Error('Unknown dependency task ID: ' + unknown.join(', ') + '. Use IDs from the Tasks sheet, such as TSK001.');
       }
       dependencyLabel = requested.map(function(d) { return known[d].displayId; }).join(', ');
     }
 
-    const taskId = generateTaskId(sheet);
-    const duration = calculateDuration(taskData.startDate, taskData.endDate);
-
-    const taskRecord = [
-      taskId,
-      taskData.taskName,
-      taskData.description,
-      taskData.assignee,
-      new Date(taskData.startDate),
-      new Date(taskData.endDate),
-      duration,
-      taskData.status || 'Not Started',
-      taskData.priority || 'Medium',
-      taskData.progress || 0,
-      dependencyLabel,
-      new Date()
-    ];
-
-    sheet.appendRow(sanitizeRowValues_(taskRecord));
-
-    return { success: true, taskId: taskId, message: `Task "${taskData.taskName}" created successfully` };
-
-  } catch (error) {
-    return { success: false, error: error.toString() };
-  }
+    const taskId = generateTaskId(table.sheet);
+    const rowNumber = appendRecord_(table, {
+      'Task ID': taskId,
+      'Task Name': asText_(name),
+      'Description': asText_(cleanText_(data.description, CONFIG.LIMITS.DESCRIPTION, 'Description')),
+      'Assignee': asText_(cleanText_(data.assignee, CONFIG.LIMITS.PERSON, 'Assignee')),
+      'Start Date': start,
+      'End Date': end,
+      'Status': status,
+      'Priority': priority,
+      'Progress %': progress,
+      'Dependencies': dependencyLabel,
+      'Created Date': new Date()
+    });
+    setDurationFormula_(table, rowNumber);
+    return { success: true, taskId: taskId, message: `Task ${taskId} "${name}" created.` };
+  });
 }
 
 /**
- * Gets all tasks
+ * Gets all tasks as plain data for the sidebar (google.script.run cannot send Date objects).
+ * @return {Object} { success, tasks, today } or { success: false, needsSetup, error }
  */
 function getTasks() {
   try {
-    const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
-    const sheet = spreadsheet.getSheetByName('Tasks');
-
-    if (!sheet) {
-      return { success: false, error: 'Tasks sheet not found' };
-    }
-
-    const data = sheet.getDataRange().getValues();
-    if (data.length <= 1) {
-      return { success: true, tasks: [] };
-    }
-
-    const headers = data[0];
-    const tasks = data.slice(1)
-      .filter(row => row[0])
-      .map(row => {
-        const task = {};
-        headers.forEach((header, index) => {
-          task[header] = row[index];
-        });
-        return task;
-      });
-
-    return { success: true, tasks: tasks };
-
+    const table = readTable_(CONFIG.SHEETS.TASKS);
+    if (!table) return { success: false, needsSetup: true, error: 'Tasks sheet not found. Run Setup Project first.' };
+    const timeZone = userTimeZone_();
+    const todayKey = dayKey_(new Date(), timeZone);
+    const tasks = table.rows.map(row => taskFromRecord_(row.record, row.rowNumber, timeZone, todayKey)).filter(task => task.id);
+    annotateDependencies_(tasks);
+    return { success: true, tasks: tasks.map(serializeTask_), today: todayKey };
   } catch (error) {
-    return { success: false, error: error.toString() };
+    console.error('Error reading tasks:', errorMessage_(error));
+    return { success: false, error: errorMessage_(error) };
   }
 }
 
 /**
- * Updates task progress
+ * Updates task progress and/or status. Completed sets progress to 100%, Not Started to 0%;
+ * a progress of 100% completes the task and other progress moves Not Started or Completed tasks
+ * to In Progress. On Hold and Cancelled tasks keep their status.
+ * @param {string} taskId
+ * @param {?number} progress 0-100, or null to keep it
+ * @param {string=} status New status, or empty to derive it from the progress
+ * @return {Object} Result object
  */
 function updateTaskProgress(taskId, progress, status) {
-  try {
-    const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
-    const sheet = spreadsheet.getSheetByName('Tasks');
-
-    const data = sheet.getDataRange().getValues();
-    const headers = data[0];
-
-    for (let i = 1; i < data.length; i++) {
-      if (data[i][0] === taskId) {
-        const progressColIndex = headers.indexOf('Progress %') + 1;
-        const statusColIndex = headers.indexOf('Status') + 1;
-
-        sheet.getRange(i + 1, progressColIndex).setValue(progress / 100);
-        if (status) {
-          sheet.getRange(i + 1, statusColIndex).setValue(status);
-        }
-        break;
-      }
+  return runAction_('Error updating task:', () => {
+    const table = readTable_(CONFIG.SHEETS.TASKS);
+    if (!table) throw new Error('Tasks sheet not found. Run Setup Project first.');
+    const id = String(taskId === undefined || taskId === null ? '' : taskId).trim().toUpperCase();
+    const row = table.rows.find(r => String(r.record['Task ID'] === undefined ? '' : r.record['Task ID']).trim().toUpperCase() === id);
+    if (!id || !row) throw new Error('Task not found. It may have been deleted; refresh the list.');
+    const timeZone = userTimeZone_();
+    const task = taskFromRecord_(row.record, row.rowNumber, timeZone, '');
+    let newProgress = progress === undefined || progress === null || progress === '' ? task.progress : parseProgress_(progress);
+    let newStatus;
+    if (status) {
+      newStatus = requireOption_(status, CONFIG.TASK_STATUSES, 'status');
+      if (newStatus === 'Completed') newProgress = 1;
+      if (newStatus === 'Not Started') newProgress = 0;
+    } else {
+      newStatus = statusForProgress_(newProgress, task.status);
     }
-
-    return { success: true, message: 'Task progress updated successfully' };
-
-  } catch (error) {
-    return { success: false, error: error.toString() };
-  }
+    updateCells_(table, row.rowNumber, { 'Progress %': newProgress, 'Status': newStatus });
+    return {
+      success: true,
+      progress: Math.round(newProgress * 100),
+      status: newStatus,
+      message: `${task.id} is ${newStatus.toLowerCase()} (${Math.round(newProgress * 100)}%).`
+    };
+  });
 }
 
 /**
- * Gets team members
+ * Gets team members with their live workload, computed from the Tasks sheet.
+ * @return {Object} { success, members } or { success: false, needsSetup, error }
  */
 function getTeamMembers() {
   try {
-    const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
-    const sheet = spreadsheet.getSheetByName('Team');
-
-    if (!sheet) {
-      return { success: false, error: 'Team sheet not found' };
-    }
-
-    const data = sheet.getDataRange().getValues();
-    if (data.length <= 1) {
-      return { success: true, members: [] };
-    }
-
-    const headers = data[0];
-    const members = data.slice(1)
-      .filter(row => row[0])
-      .map(row => {
-        const member = {};
-        headers.forEach((header, index) => {
-          member[header] = row[index];
-        });
-        return member;
-      });
-
+    const table = readTable_(CONFIG.SHEETS.TEAM);
+    if (!table) return { success: false, needsSetup: true, error: 'Team sheet not found. Run Setup Project first, or add a member below.' };
+    const timeZone = userTimeZone_();
+    const todayKey = dayKey_(new Date(), timeZone);
+    const tasksTable = readTable_(CONFIG.SHEETS.TASKS);
+    const tasks = tasksTable ? tasksTable.rows.map(row => taskFromRecord_(row.record, row.rowNumber, timeZone, todayKey)).filter(task => task.id) : [];
+    const members = table.rows.map(row => memberFromRecord_(row.record)).filter(member => member.name).map(member => {
+      const mine = tasks.filter(task => task.assignee && task.assignee.toLowerCase() === member.name.toLowerCase());
+      const active = mine.filter(task => isOpenStatus_(task.status));
+      member.activeTasks = active.length;
+      member.inProgressTasks = active.filter(task => task.status === 'In Progress').length;
+      member.overdueTasks = active.filter(task => task.overdue).length;
+      member.workload = member.capacity ? Math.round(active.length / member.capacity * 100) : null;
+      return member;
+    });
     return { success: true, members: members };
-
   } catch (error) {
-    return { success: false, error: error.toString() };
+    console.error('Error reading team:', errorMessage_(error));
+    return { success: false, error: errorMessage_(error) };
   }
 }
 
 /**
- * Gets project summary statistics
+ * Adds a team member (creates the Team sheet if needed). Member IDs are never reused.
+ * @param {Object} memberData name, role, email, department, capacity (open tasks they can take on)
+ * @return {Object} Result object
+ */
+function addTeamMember(memberData) {
+  return runAction_('Error adding team member:', () => {
+    const data = memberData || {};
+    const name = cleanText_(data.name, CONFIG.LIMITS.PERSON, 'Name');
+    if (!name) throw new Error('Please enter a name.');
+    const email = cleanText_(data.email, CONFIG.LIMITS.TEXT, 'Email');
+    if (email && !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email)) throw new Error(`"${email}" is not a valid email address.`);
+    let capacity = '';
+    if (data.capacity !== undefined && data.capacity !== null && String(data.capacity).trim() !== '') {
+      capacity = Number(data.capacity);
+      if (!Number.isInteger(capacity) || capacity < 1 || capacity > 1000) throw new Error('Capacity must be a whole number of tasks (1 or more), or empty.');
+    }
+    let table = readTable_(CONFIG.SHEETS.TEAM);
+    if (!table) {
+      const sheet = SpreadsheetApp.getActiveSpreadsheet().insertSheet(CONFIG.SHEETS.TEAM);
+      formatSheet_(sheet, 'TEAM');
+      table = readTable_(CONFIG.SHEETS.TEAM);
+    }
+    const members = table.rows.map(row => memberFromRecord_(row.record));
+    if (members.some(member => member.name.toLowerCase() === name.toLowerCase())) throw new Error(`${name} is already on the team.`);
+    const memberId = nextRecordId_(table.sheet, 'TM', 3);
+    appendRecord_(table, {
+      'Member ID': memberId,
+      'Name': asText_(name),
+      'Role': asText_(cleanText_(data.role, CONFIG.LIMITS.TEXT, 'Role')),
+      'Email': email,
+      'Department': asText_(cleanText_(data.department, CONFIG.LIMITS.TEXT, 'Department')),
+      'Capacity (tasks)': capacity
+    });
+    return { success: true, memberId: memberId, message: `Added ${name} to the team.` };
+  });
+}
+
+/**
+ * Gets project summary statistics and milestones, as plain data.
+ * @return {Object}
  */
 function getProjectSummary() {
   try {
-    const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
-    const tasksSheet = spreadsheet.getSheetByName('Tasks');
-
-    if (!tasksSheet) {
-      return { success: false, error: 'Tasks sheet not found' };
-    }
-
-    const data = tasksSheet.getDataRange().getValues();
-    if (data.length <= 1) {
-      return { success: true, summary: { totalTasks: 0, completedTasks: 0, inProgressTasks: 0, overdueTasks: 0, averageProgress: 0 } };
-    }
-
-    const tasks = data.slice(1).filter(row => row[0]);
-    const today = new Date();
-
-    let completedTasks = 0;
-    let inProgressTasks = 0;
-    let overdueTasks = 0;
-    let totalProgress = 0;
-
-    tasks.forEach(task => {
-      const status = task[7];
-      const endDate = new Date(task[5]);
-      const progress = task[9] || 0;
-
-      if (status === 'Completed') {
-        completedTasks++;
-      } else if (status === 'In Progress') {
-        inProgressTasks++;
-      }
-
-      if (endDate < today && status !== 'Completed') {
-        overdueTasks++;
-      }
-
-      totalProgress += parseFloat(progress) || 0;
-    });
-
-    const averageProgress = tasks.length > 0 ? (totalProgress / tasks.length) * 100 : 0;
-
-    return {
-      success: true,
-      summary: {
-        totalTasks: tasks.length,
-        completedTasks: completedTasks,
-        inProgressTasks: inProgressTasks,
-        overdueTasks: overdueTasks,
-        averageProgress: averageProgress
-      }
+    const table = readTable_(CONFIG.SHEETS.TASKS);
+    if (!table) return { success: false, needsSetup: true, error: 'Tasks sheet not found. Run Setup Project to create your project sheets.' };
+    const timeZone = userTimeZone_();
+    const todayKey = dayKey_(new Date(), timeZone);
+    const weekEnd = shiftDayKey_(todayKey, 7);
+    const tasks = table.rows.map(row => taskFromRecord_(row.record, row.rowNumber, timeZone, todayKey)).filter(task => task.id);
+    const counted = tasks.filter(task => task.status !== 'Cancelled');
+    const count = status => tasks.filter(task => task.status === status).length;
+    const summary = {
+      totalTasks: tasks.length,
+      completedTasks: count('Completed'),
+      inProgressTasks: count('In Progress'),
+      notStartedTasks: count('Not Started'),
+      onHoldTasks: count('On Hold'),
+      cancelledTasks: count('Cancelled'),
+      overdueTasks: tasks.filter(task => task.overdue).length,
+      dueThisWeek: tasks.filter(task => isOpenStatus_(task.status) && task.endKey && task.endKey >= todayKey && task.endKey <= weekEnd).length,
+      averageProgress: counted.length ? Math.round(counted.reduce((sum, task) => sum + task.progress, 0) / counted.length * 1000) / 10 : 0
     };
-
+    const milestonesTable = readTable_(CONFIG.SHEETS.MILESTONES);
+    const milestones = milestonesTable ? milestonesTable.rows.map(row => milestoneFromRecord_(row.record, timeZone, todayKey))
+      .filter(milestone => milestone.name)
+      .sort((a, b) => (a.targetKey || '9999') < (b.targetKey || '9999') ? -1 : 1)
+      .map(serializeMilestone_) : [];
+    return { success: true, summary: summary, milestones: milestones, today: todayKey };
   } catch (error) {
-    return { success: false, error: error.toString() };
+    console.error('Error reading summary:', errorMessage_(error));
+    return { success: false, error: errorMessage_(error) };
   }
 }
 
@@ -542,25 +389,16 @@ function parseDependencyList_(value) {
 }
 
 /**
- * Coerces a sheet value to a Date, or null when it is not a usable date.
- * @param {*} value - Raw cell value
- * @return {Date|null}
- */
-function toDate_(value) {
-  if (value === null || value === undefined || value === '') return null;
-  const d = value instanceof Date ? new Date(value.getTime()) : new Date(value);
-  return isNaN(d.getTime()) ? null : d;
-}
-
-/**
  * Whole days from start to end counting both endpoints, so a task that starts
- * and ends on the same day lasts one day.
- * @param {Date} start
- * @param {Date} end
+ * and ends on the same day lasts one day. Counted on calendar days (yyyy-MM-dd
+ * keys in the spreadsheet's time zone), so a daylight-saving change between the
+ * two dates, which makes that day 23 or 25 hours long, cannot lose or add a day.
+ * @param {string} startKey - yyyy-MM-dd
+ * @param {string} endKey - yyyy-MM-dd
  * @return {number}
  */
-function inclusiveDays_(start, end) {
-  return Math.floor((end.getTime() - start.getTime()) / 86400000) + 1;
+function inclusiveDays_(startKey, endKey) {
+  return daysBetweenKeys_(startKey, endKey) + 1;
 }
 
 /**
@@ -574,28 +412,29 @@ function formatPlanDate_(date) {
   return Utilities.formatDate(date, userTimeZone_(), 'yyyy-MM-dd');
 }
 
+/** A cancelled task takes no time and holds nothing up, so the plan leaves it out. */
+function isCancelled_(task) {
+  return String(task && task.status ? task.status : '').trim().toLowerCase() === 'cancelled';
+}
+
 /**
  * Reads the whole Tasks sheet in one call and returns it as task objects plus
- * the column positions a writer needs.
- * @return {Object} { ok, error, sheet, columns, tasks }
+ * the column positions a writer needs. Dates are read as calendar days in the
+ * spreadsheet's time zone; start and end are midnight of those days.
+ * @return {Object} { ok, error, needsSetup, sheet, columns, tasks, timeZone, todayKey }
  */
 function readProjectTasks_() {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Tasks');
-  if (!sheet) {
-    return { ok: false, error: 'Tasks sheet not found. Please run Setup Project first.' };
+  const table = readTable_(CONFIG.SHEETS.TASKS);
+  if (!table) {
+    return { ok: false, needsSetup: true, error: 'Tasks sheet not found. Please run Setup Project first.' };
+  }
+  const timeZone = userTimeZone_();
+  const todayKey = dayKey_(new Date(), timeZone);
+  if (table.sheet.getLastRow() < 1) {
+    return { ok: true, sheet: table.sheet, columns: {}, tasks: [], timeZone: timeZone, todayKey: todayKey };
   }
 
-  const lastRow = sheet.getLastRow();
-  const lastColumn = sheet.getLastColumn();
-  if (lastRow < 1 || lastColumn < 1) {
-    return { ok: true, sheet: sheet, columns: {}, tasks: [] };
-  }
-
-  // One read for the entire table.
-  const values = sheet.getRange(1, 1, lastRow, lastColumn).getValues();
-  const headers = values[0].map(function(h) { return String(h).trim(); });
-  const at = function(name) { return headers.indexOf(name); };
-
+  const at = function(name) { return table.headers.indexOf(name); };
   const columns = {
     id: at('Task ID'),
     name: at('Task Name'),
@@ -614,42 +453,41 @@ function readProjectTasks_() {
   }
 
   const tasks = [];
-  for (let i = 1; i < values.length; i++) {
-    const row = values[i];
-    const rawId = String(row[columns.id] === undefined ? '' : row[columns.id]).trim();
-    if (!rawId) continue;
-
-    const start = columns.start === -1 ? null : toDate_(row[columns.start]);
-    const end = columns.end === -1 ? null : toDate_(row[columns.end]);
+  table.rows.forEach(function(row) {
+    const task = taskFromRecord_(row.record, row.rowNumber, timeZone, todayKey);
+    if (!task.id) return;
 
     // Duration comes from the dates when both are present. The Duration column
-    // holds a formula, which reads back as text, so it is only a fallback.
-    let duration = (start && end) ? inclusiveDays_(start, end) : 0;
+    // holds a formula, so it is only a fallback for rows without valid dates.
+    let duration = task.duration || 0;
     if (duration <= 0 && columns.duration !== -1) {
-      const stated = Number(row[columns.duration]);
+      const stated = Number(row.record['Duration (Days)']);
       duration = (isNaN(stated) || stated <= 0) ? 0 : Math.round(stated);
     }
     const durationKnown = duration > 0;
     if (!durationKnown) duration = 1;
 
     tasks.push({
-      rowNumber: i + 1,
-      id: rawId.toUpperCase(),
-      displayId: rawId,
-      name: columns.name === -1 ? rawId : String(row[columns.name] || ''),
-      assignee: columns.assignee === -1 ? '' : String(row[columns.assignee] || ''),
-      status: columns.status === -1 ? '' : String(row[columns.status] || ''),
-      priority: columns.priority === -1 ? '' : String(row[columns.priority] || ''),
-      progress: columns.progress === -1 ? 0 : (Number(row[columns.progress]) || 0),
-      start: start,
-      end: end,
+      rowNumber: row.rowNumber,
+      id: task.id.toUpperCase(),
+      displayId: task.id,
+      name: task.name,
+      assignee: task.assignee,
+      status: task.status,
+      priority: task.priority,
+      progress: task.progress,
+      startKey: task.startKey,
+      endKey: task.endKey,
+      start: task.startKey ? dateFromKey_(task.startKey, timeZone) : null,
+      end: task.endKey ? dateFromKey_(task.endKey, timeZone) : null,
       duration: duration,
       durationKnown: durationKnown,
-      dependencies: columns.dependencies === -1 ? [] : parseDependencyList_(row[columns.dependencies])
+      overdue: task.overdue,
+      dependencies: task.dependencies
     });
-  }
+  });
 
-  return { ok: true, sheet: sheet, columns: columns, tasks: tasks };
+  return { ok: true, sheet: table.sheet, columns: columns, tasks: tasks, timeZone: timeZone, todayKey: todayKey };
 }
 
 /**
@@ -662,27 +500,33 @@ function readProjectTasks_() {
  *
  * A dependency that names a task which does not exist is reported, not
  * silently ignored, and a cycle is reported instead of being followed forever.
+ * Cancelled tasks are left out of the network (and waiting on one holds nothing
+ * up) unless includeCancelled is set, which the dependency editor uses so that a
+ * loop through a cancelled task is still refused.
  *
  * @param {Array<Object>} tasks - Tasks from readProjectTasks_()
+ * @param {boolean=} includeCancelled - Plan cancelled tasks too
  * @return {Object} schedule, issues and the critical path
  */
-function computeCriticalPath_(tasks) {
+function computeCriticalPath_(tasks, includeCancelled) {
   const byId = {};
   tasks.forEach(function(t) { byId[t.id] = t; });
 
+  const active = includeCancelled ? tasks : tasks.filter(function(t) { return !isCancelled_(t); });
+  const cancelled = includeCancelled ? [] : tasks.filter(isCancelled_).map(function(t) { return t.displayId; });
   const missingDependencies = [];
   const selfReferences = [];
   const predecessors = {};
   const successors = {};
   const indegree = {};
 
-  tasks.forEach(function(t) {
+  active.forEach(function(t) {
     predecessors[t.id] = [];
     successors[t.id] = [];
     indegree[t.id] = 0;
   });
 
-  tasks.forEach(function(t) {
+  active.forEach(function(t) {
     t.dependencies.forEach(function(dep) {
       if (dep === t.id) {
         selfReferences.push(t.displayId);
@@ -692,6 +536,7 @@ function computeCriticalPath_(tasks) {
         missingDependencies.push({ taskId: t.displayId, taskName: t.name, missingId: dep });
         return;
       }
+      if (!predecessors[dep]) return; // a cancelled task holds nothing up
       if (predecessors[t.id].indexOf(dep) !== -1) return;
       predecessors[t.id].push(dep);
       successors[dep].push(t.id);
@@ -701,7 +546,7 @@ function computeCriticalPath_(tasks) {
 
   // Kahn topological sort. Anything left unvisited sits on a cycle.
   const queue = [];
-  tasks.forEach(function(t) { if (indegree[t.id] === 0) queue.push(t.id); });
+  active.forEach(function(t) { if (indegree[t.id] === 0) queue.push(t.id); });
 
   const order = [];
   const visited = {};
@@ -715,8 +560,25 @@ function computeCriticalPath_(tasks) {
     });
   }
 
-  const cycleMembers = tasks
-    .filter(function(t) { return !visited[t.id]; })
+  // Kahn leaves behind the tasks on a loop and everything that waits on one.
+  // Only the tasks that can reach themselves are on the loop, so only those are
+  // named: a task that merely waits on a loop is not part of the fix.
+  const stuck = {};
+  active.forEach(function(t) { if (!visited[t.id]) stuck[t.id] = true; });
+  const reachesItself = function(start) {
+    const seen = {};
+    const stack = successors[start].filter(function(s) { return stuck[s]; });
+    while (stack.length) {
+      const id = stack.pop();
+      if (id === start) return true;
+      if (seen[id]) continue;
+      seen[id] = true;
+      successors[id].forEach(function(s) { if (stuck[s]) stack.push(s); });
+    }
+    return false;
+  };
+  const cycleMembers = active
+    .filter(function(t) { return stuck[t.id] && reachesItself(t.id); })
     .map(function(t) { return t.displayId; });
 
   if (cycleMembers.length) {
@@ -726,6 +588,7 @@ function computeCriticalPath_(tasks) {
       missingDependencies: missingDependencies,
       selfReferences: selfReferences,
       scheduleViolations: [],
+      cancelled: cancelled,
       nodes: [],
       projectDuration: 0,
       criticalPath: []
@@ -787,7 +650,7 @@ function computeCriticalPath_(tasks) {
   // Planned dates that contradict a declared dependency: the successor is
   // scheduled to start on or before the day its predecessor finishes.
   const scheduleViolations = [];
-  tasks.forEach(function(t) {
+  active.forEach(function(t) {
     predecessors[t.id].forEach(function(p) {
       const pred = byId[p];
       if (t.start && pred.end && t.start.getTime() <= pred.end.getTime()) {
@@ -808,6 +671,7 @@ function computeCriticalPath_(tasks) {
     missingDependencies: missingDependencies,
     selfReferences: selfReferences,
     scheduleViolations: scheduleViolations,
+    cancelled: cancelled,
     nodes: nodes,
     projectDuration: projectDuration,
     criticalPath: nodes.filter(function(n) { return n.critical; })
@@ -815,27 +679,32 @@ function computeCriticalPath_(tasks) {
 }
 
 /**
- * Workload per assignee, counted from the task rows themselves.
+ * Workload per assignee, counted from the task rows themselves. A task is
+ * overdue once its end date is before today (in the spreadsheet's time zone);
+ * cancelled tasks are counted but are not open work.
  * @param {Array<Object>} tasks - Tasks from readProjectTasks_()
+ * @param {string} todayKey - Today as yyyy-MM-dd
  * @return {Array<Object>} One row per assignee, busiest first
  */
-function workloadByAssignee_(tasks) {
+function workloadByAssignee_(tasks, todayKey) {
   const byPerson = {};
-  const today = new Date();
 
   tasks.forEach(function(t) {
     const who = t.assignee ? t.assignee : 'Unassigned';
-    if (!byPerson[who]) {
-      byPerson[who] = { assignee: who, totalTasks: 0, openTasks: 0, completedTasks: 0, overdueTasks: 0, openDays: 0 };
+    const key = who.toLowerCase();
+    if (!byPerson[key]) {
+      byPerson[key] = { assignee: who, totalTasks: 0, openTasks: 0, completedTasks: 0, cancelledTasks: 0, overdueTasks: 0, openDays: 0 };
     }
-    const entry = byPerson[who];
+    const entry = byPerson[key];
     entry.totalTasks++;
     if (t.status === 'Completed') {
       entry.completedTasks++;
+    } else if (isCancelled_(t)) {
+      entry.cancelledTasks++;
     } else {
       entry.openTasks++;
       if (t.durationKnown) entry.openDays += t.duration;
-      if (t.end && t.end.getTime() < today.getTime()) entry.overdueTasks++;
+      if (t.endKey && t.endKey < todayKey) entry.overdueTasks++;
     }
   });
 
@@ -847,19 +716,21 @@ function workloadByAssignee_(tasks) {
 /**
  * Everything the sidebar's Plan tab needs, from a single read of the sheet:
  * the critical path, the slack on every task, the dependency problems found,
- * and workload per assignee.
+ * workload per assignee, and every task's current dependencies for the editor
+ * (listed separately, so the editor still works when a loop blocks the plan).
  * @return {Object} Result object
  */
 function getProjectPlan() {
   try {
     const read = readProjectTasks_();
     if (!read.ok) {
-      return { success: false, error: read.error };
+      return { success: false, needsSetup: !!read.needsSetup, error: read.error };
     }
     if (!read.tasks.length) {
       return {
         success: true,
         taskCount: 0,
+        cancelledCount: 0,
         projectDuration: 0,
         hasCycle: false,
         cycleMembers: [],
@@ -868,7 +739,8 @@ function getProjectPlan() {
         scheduleViolations: [],
         nodes: [],
         criticalPath: [],
-        workload: []
+        workload: [],
+        tasks: []
       };
     }
 
@@ -876,7 +748,8 @@ function getProjectPlan() {
 
     return {
       success: true,
-      taskCount: read.tasks.length,
+      taskCount: read.tasks.length - plan.cancelled.length,
+      cancelledCount: plan.cancelled.length,
       projectDuration: plan.projectDuration,
       hasCycle: plan.hasCycle,
       cycleMembers: plan.cycleMembers,
@@ -885,10 +758,13 @@ function getProjectPlan() {
       scheduleViolations: plan.scheduleViolations,
       nodes: plan.nodes,
       criticalPath: plan.criticalPath,
-      workload: workloadByAssignee_(read.tasks)
+      workload: workloadByAssignee_(read.tasks, read.todayKey),
+      tasks: read.tasks.map(function(t) {
+        return { id: t.displayId, key: t.id, name: t.name, status: t.status, dependencies: t.dependencies };
+      })
     };
   } catch (error) {
-    return { success: false, error: error.toString() };
+    return { success: false, error: errorMessage_(error) };
   }
 }
 
@@ -900,33 +776,34 @@ function getProjectPlan() {
  * @return {Object} Result object
  */
 function setTaskDependencies(taskId, dependencyIds) {
-  try {
+  return runAction_('Error saving dependencies:', function() {
     const read = readProjectTasks_();
-    if (!read.ok) return { success: false, error: read.error };
+    if (!read.ok) throw new Error(read.error);
     if (read.columns.dependencies === -1) {
-      return { success: false, error: 'The Tasks sheet has no "Dependencies" column. Please run Setup Project.' };
+      throw new Error('The Tasks sheet has no "Dependencies" column. Please run Setup Project.');
     }
 
-    const wanted = Array.isArray(dependencyIds)
+    const wanted = (Array.isArray(dependencyIds)
       ? dependencyIds.map(function(d) { return String(d).trim().toUpperCase(); }).filter(function(d) { return d; })
-      : parseDependencyList_(dependencyIds);
+      : parseDependencyList_(dependencyIds)).filter(function(d, index, all) { return all.indexOf(d) === index; });
 
     const target = read.tasks.filter(function(t) { return t.id === String(taskId).trim().toUpperCase(); })[0];
-    if (!target) return { success: false, error: 'Task ' + taskId + ' was not found.' };
+    if (!target) throw new Error('Task ' + taskId + ' was not found.');
 
     const known = {};
     read.tasks.forEach(function(t) { known[t.id] = t; });
 
     const unknown = wanted.filter(function(d) { return !known[d]; });
     if (unknown.length) {
-      return { success: false, error: 'Unknown task ID: ' + unknown.join(', ') };
+      throw new Error('Unknown task ID: ' + unknown.join(', '));
     }
     if (wanted.indexOf(target.id) !== -1) {
-      return { success: false, error: 'A task cannot depend on itself.' };
+      throw new Error('A task cannot depend on itself.');
     }
 
     // Try the change on a copy first, so an edit that would create a cycle is
-    // rejected before anything is written.
+    // rejected before anything is written. Cancelled tasks are included here:
+    // a loop through one would come back the day it is reopened.
     const trial = read.tasks.map(function(t) {
       if (t.id !== target.id) return t;
       const clone = {};
@@ -934,13 +811,13 @@ function setTaskDependencies(taskId, dependencyIds) {
       clone.dependencies = wanted;
       return clone;
     });
-    const check = computeCriticalPath_(trial);
+    const check = computeCriticalPath_(trial, true);
     if (check.hasCycle) {
-      return { success: false, error: 'That would create a circular dependency involving: ' + check.cycleMembers.join(', ') };
+      throw new Error('That would create a circular dependency involving: ' + check.cycleMembers.join(', '));
     }
 
     const label = wanted.map(function(d) { return known[d].displayId; }).join(', ');
-    read.sheet.getRange(target.rowNumber, read.columns.dependencies + 1).setValue(label);
+    read.sheet.getRange(target.rowNumber, read.columns.dependencies + 1).setValue(sanitizeCellValue_(label));
 
     return {
       success: true,
@@ -948,9 +825,7 @@ function setTaskDependencies(taskId, dependencyIds) {
         ? 'Task ' + target.displayId + ' now waits on ' + label + '.'
         : 'Task ' + target.displayId + ' no longer waits on anything.'
     };
-  } catch (error) {
-    return { success: false, error: error.toString() };
-  }
+  });
 }
 
 /**
@@ -996,9 +871,11 @@ function confirmGeneratedSheetRebuild_(spreadsheet, sheetName, marker) {
  * Draws a real Gantt chart: a stacked bar chart on the Gantt Chart sheet.
  *
  * The first series is the offset from the project start and is painted the
- * chart's background colour, so only the second series — the task duration —
- * is visible. That is what makes the bars start at the right place, which a
- * formatted table cannot do.
+ * chart's background colour, so only the task's duration is visible. That is
+ * what makes the bars start at the right place, which a formatted table cannot
+ * do. The duration sits in one of two columns, so tasks on the critical path are
+ * drawn in red and the others in green. Offsets and durations are counted in
+ * calendar days, so a daylight-saving change cannot shift a bar by a day.
  *
  * @return {Object} Result object
  */
@@ -1006,9 +883,10 @@ function generateGanttChart() {
   try {
     const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
     const read = readProjectTasks_();
-    if (!read.ok) return { success: false, error: read.error };
+    if (!read.ok) return { success: false, needsSetup: !!read.needsSetup, error: read.error };
 
-    const dated = read.tasks.filter(function(t) { return t.start && t.end; });
+    const planned = read.tasks.filter(function(t) { return !isCancelled_(t); });
+    const dated = planned.filter(function(t) { return t.startKey && t.endKey && t.endKey >= t.startKey; });
     if (!dated.length) {
       return { success: false, error: 'No task has both a start and an end date, so there is nothing to plot.' };
     }
@@ -1018,10 +896,8 @@ function generateGanttChart() {
       return { success: false, cancelled: true, error: guard.message, message: guard.message };
     }
 
-    dated.sort(function(a, b) { return a.start.getTime() - b.start.getTime(); });
-
-    let projectStart = dated[0].start;
-    dated.forEach(function(t) { if (t.start.getTime() < projectStart.getTime()) projectStart = t.start; });
+    dated.sort(function(a, b) { return a.startKey < b.startKey ? -1 : a.startKey > b.startKey ? 1 : a.rowNumber - b.rowNumber; });
+    const projectStartKey = dated[0].startKey;
 
     const plan = computeCriticalPath_(read.tasks);
     const criticalIds = {};
@@ -1035,21 +911,29 @@ function generateGanttChart() {
       ganttSheet.clear();
     }
 
-    const headers = ['Task', 'Offset (days)', 'Duration (days)', 'Start Date', 'End Date', 'Assignee', 'Status', 'On Critical Path'];
+    const headers = ['Task', 'Offset (days)', 'Not critical (days)', 'Critical path (days)', 'Start Date', 'End Date',
+      'Duration (days)', 'Assignee', 'Status', 'Progress', 'On Critical Path'];
+    let criticalCount = 0;
     const rows = dated.map(function(t) {
+      const days = inclusiveDays_(t.startKey, t.endKey);
+      const critical = !!criticalIds[t.displayId];
+      if (critical) criticalCount++;
       return [
         t.name || t.displayId,
-        Math.floor((t.start.getTime() - projectStart.getTime()) / 86400000),
-        inclusiveDays_(t.start, t.end),
+        daysBetweenKeys_(projectStartKey, t.startKey),
+        critical ? 0 : days,
+        critical ? days : 0,
         t.start,
         t.end,
+        days,
         t.assignee,
         t.status,
-        criticalIds[t.displayId] ? 'Yes' : 'No'
+        t.progress,
+        critical ? 'Yes' : 'No'
       ];
     });
 
-    // Three writes total: the marker, the header row, the data block.
+    // Three writes for the content: the marker, the header row, the data block.
     ganttSheet.getRange(1, 1).setValue(GANTT_SHEET_MARKER);
     ganttSheet.getRange(1, 1).setFontWeight('bold').setFontSize(12);
     ganttSheet.getRange(2, 1, 1, headers.length).setValues([headers]);
@@ -1058,14 +942,17 @@ function generateGanttChart() {
       .setBackground('#4285f4')
       .setFontColor('white');
     ganttSheet.getRange(3, 1, rows.length, headers.length).setValues(rows);
-    ganttSheet.getRange(3, 4, rows.length, 2).setNumberFormat('yyyy-mm-dd');
+    // A zero in the two series columns draws nothing; it is shown as blank.
+    ganttSheet.getRange(3, 3, rows.length, 2).setNumberFormat('0;-0;;@');
+    ganttSheet.getRange(3, 5, rows.length, 2).setNumberFormat('yyyy-mm-dd');
+    ganttSheet.getRange(3, 10, rows.length, 1).setNumberFormat('0%');
     ganttSheet.setFrozenRows(2);
 
     const chart = ganttSheet.newChart()
       .setChartType(Charts.ChartType.BAR)
-      .addRange(ganttSheet.getRange(2, 1, rows.length + 1, 3))
+      .addRange(ganttSheet.getRange(2, 1, rows.length + 1, 4))
       .setPosition(2, headers.length + 2, 0, 0)
-      .setOption('title', 'Gantt — days from ' + formatPlanDate_(projectStart))
+      .setOption('title', 'Gantt — days from ' + projectStartKey + (criticalCount ? ' (red: critical path)' : ''))
       .setOption('isStacked', true)
       .setOption('legend', { position: 'none' })
       .setOption('width', 720)
@@ -1073,23 +960,33 @@ function generateGanttChart() {
       .setOption('hAxis', { title: 'Days from project start' })
       .setOption('series', {
         0: { color: '#ffffff' },
-        1: { color: '#34a853' }
+        1: { color: '#34a853' },
+        2: { color: '#d93025' }
       })
       .build();
     ganttSheet.insertChart(chart);
 
     ganttSheet.autoResizeColumns(1, headers.length);
+    ganttSheet.activate();
 
+    const skipped = planned.length - dated.length;
+    const notes = [];
+    if (criticalCount) notes.push(criticalCount + ' on the critical path, in red');
+    if (plan.hasCycle) notes.push('no critical path is marked because the dependencies form a loop (' + plan.cycleMembers.join(', ') + '); fix it in the Plan tab');
+    if (skipped) notes.push(skipped + ' task' + (skipped === 1 ? '' : 's') + ' without valid start and end dates left out');
+    if (plan.cancelled.length) notes.push(plan.cancelled.length + ' cancelled task' + (plan.cancelled.length === 1 ? '' : 's') + ' not drawn');
     return {
       success: true,
       message: 'Gantt chart drawn for ' + rows.length + ' task' + (rows.length === 1 ? '' : 's') +
-        ' on the "' + GANTT_SHEET_NAME + '" sheet.',
+        ' on the "' + GANTT_SHEET_NAME + '" sheet.' + (notes.length ? ' ' + notes.join('; ') + '.' : ''),
       taskCount: rows.length,
-      skipped: read.tasks.length - dated.length
+      criticalCount: criticalCount,
+      skipped: skipped,
+      cancelled: plan.cancelled.length
     };
 
   } catch (error) {
-    return { success: false, error: error.toString() };
+    return { success: false, error: errorMessage_(error) };
   }
 }
 
@@ -1102,7 +999,7 @@ function createCriticalPathReport() {
   try {
     const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
     const read = readProjectTasks_();
-    if (!read.ok) return { success: false, error: read.error };
+    if (!read.ok) return { success: false, needsSetup: !!read.needsSetup, error: read.error };
     if (!read.tasks.length) {
       return { success: false, error: 'There are no tasks to analyse yet.' };
     }
@@ -1114,6 +1011,9 @@ function createCriticalPathReport() {
         error: 'These tasks depend on each other in a circle, so no schedule exists: ' +
           plan.cycleMembers.join(', ')
       };
+    }
+    if (!plan.nodes.length) {
+      return { success: false, error: 'Every task is cancelled, so there is nothing to schedule.' };
     }
 
     const guard = confirmGeneratedSheetRebuild_(spreadsheet, CRITICAL_PATH_SHEET_NAME, CRITICAL_PATH_MARKER);
@@ -1150,6 +1050,7 @@ function createCriticalPathReport() {
     sheet.getRange(3, 1, rows.length, headers.length).setValues(rows);
     sheet.setFrozenRows(2);
     sheet.autoResizeColumns(1, headers.length);
+    sheet.activate();
 
     const notes = [];
     if (plan.missingDependencies.length) {
@@ -1157,6 +1058,9 @@ function createCriticalPathReport() {
     }
     if (plan.scheduleViolations.length) {
       notes.push(plan.scheduleViolations.length + ' task(s) are planned to start before a task they wait on finishes');
+    }
+    if (plan.cancelled.length) {
+      notes.push(plan.cancelled.length + ' cancelled task(s) are left out');
     }
 
     return {
@@ -1169,7 +1073,7 @@ function createCriticalPathReport() {
         (notes.length ? ' Note: ' + notes.join('; ') + '.' : '')
     };
   } catch (error) {
-    return { success: false, error: error.toString() };
+    return { success: false, error: errorMessage_(error) };
   }
 }
 
@@ -1191,55 +1095,10 @@ function getUiSafe_() {
 }
 
 /**
- * Guards setup routines that rebuild sheets from scratch.
- * Returns { proceed: boolean, message: string }. Setup is silent on first
- * run (nothing to lose). When sheets already hold data the user must
- * confirm; without a UI context we never destroy data.
- */
-function confirmDestructiveSetup_(spreadsheet, sheetNames) {
-  const populated = [];
-
-  sheetNames.forEach(function(name) {
-    const sheet = spreadsheet.getSheetByName(name);
-    if (!sheet) return;
-    const rows = sheet.getLastRow() - 1;
-    if (rows > 0) {
-      populated.push('• ' + name + ' — ' + rows + ' row' + (rows === 1 ? '' : 's'));
-    }
-  });
-
-  if (populated.length === 0) {
-    return { proceed: true, message: '' };
-  }
-
-  const ui = getUiSafe_();
-  if (!ui) {
-    return {
-      proceed: false,
-      message: 'Setup aborted: existing data was found and there is no UI ' +
-        'available to confirm erasing it. Run Setup from the ProjectFlow menu.'
-    };
-  }
-
-  const response = ui.alert('Existing data will be erased',
-    'Setup rebuilds these sheets from scratch. The following data will be ' +
-    'permanently erased and replaced with sample rows:\n\n' +
-    populated.join('\n') +
-    '\n\nThis cannot be undone. Continue?',
-    ui.ButtonSet.YES_NO);
-
-  if (response !== ui.Button.YES) {
-    return { proceed: false, message: 'Setup cancelled. No data was changed.' };
-  }
-
-  return { proceed: true, message: '' };
-}
-
-/**
- * Returns the next sequential task ID.
+ * Returns the next sequential record ID.
  * Takes the highest suffix already present in the ID column and the highest
  * ever issued (persisted in document properties), then adds one — so an ID
- * is never reused, even after rows are deleted.
+ * is never reused, even after rows are deleted. Callers hold the document lock.
  */
 function nextRecordId_(sheet, prefix, padding) {
   let max = 0;
@@ -1270,29 +1129,15 @@ function generateTaskId(sheet) {
   return nextRecordId_(sheet, 'TSK', 3);
 }
 
-function calculateDuration(startDate, endDate) {
-  const start = new Date(startDate);
-  const end = new Date(endDate);
-  const diffTime = Math.abs(end - start);
-  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-  return diffDays;
-}
-
 /**
  * Menu action handlers
  */
-function updateProjectProgress() {
-  const ui = SpreadsheetApp.getUi();
-  ui.alert('Update Progress',
-    'Use the ProjectFlow sidebar to update task progress and status.',
-    ui.ButtonSet.OK);
-}
 
 /**
- * Helper function to include HTML files
+ * Menu: Update Progress opens the sidebar on the Tasks tab, where progress and status are changed.
  */
-function include(filename) {
-  return HtmlService.createHtmlOutputFromFile(filename).getContent();
+function updateProjectProgress() {
+  openSidebar('tasks');
 }
 
 /**
@@ -1414,4 +1259,405 @@ function userTimeZone_() {
     // no active spreadsheet; fall back below
   }
   return Session.getScriptTimeZone();
+}
+
+/**
+ * Sheet setup
+ */
+
+function formatSheet_(sheet, key) {
+  const headers = CONFIG.HEADERS[key];
+  sheet.getRange(1, 1, 1, headers.length).setValues([headers])
+    .setFontWeight('bold')
+    .setBackground(CONFIG.HEADER_COLORS[key])
+    .setFontColor('#ffffff');
+  sheet.setFrozenRows(1);
+  // Formats and drop-down lists cover every row of the sheet, not just the first 100.
+  const rows = Math.max(sheet.getMaxRows() - 1, 1);
+  const column = name => headers.indexOf(name) + 1;
+  const list = (name, values) => sheet.getRange(2, column(name), rows, 1)
+    .setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(values).build());
+  if (key === 'TASKS') {
+    sheet.getRange(2, column('Start Date'), rows, 2).setNumberFormat('yyyy-mm-dd');
+    // Progress is a FRACTION, not a percentage: the column is formatted 0% and
+    // updateTaskProgress stores progress / 100. Seeding whole numbers here made
+    // a brand-new project open at 10000% and 7500%.
+    sheet.getRange(2, column('Progress %'), rows, 1).setNumberFormat('0%');
+    sheet.getRange(2, column('Created Date'), rows, 1).setNumberFormat('yyyy-mm-dd hh:mm');
+    list('Status', CONFIG.TASK_STATUSES);
+    list('Priority', CONFIG.PRIORITIES);
+  } else if (key === 'MILESTONES') {
+    sheet.getRange(2, column('Target Date'), rows, 1).setNumberFormat('yyyy-mm-dd');
+    list('Status', CONFIG.MILESTONE_STATUSES);
+  }
+  sheet.autoResizeColumns(1, headers.length);
+}
+
+/**
+ * Clearly labelled example rows, dated around today, for the sheets setup just created. Task and
+ * member IDs come from the same generator as real records, so they are never issued twice, and
+ * the example dependencies point at the example tasks.
+ * @param {Array<string>} created Names of the sheets setup created
+ * @param {string} timeZone
+ */
+function addExampleRows_(created, timeZone) {
+  const today = dayKey_(new Date(), timeZone);
+  const date = offset => dateFromKey_(shiftDayKey_(today, offset), timeZone);
+  const taskIds = ['', '', ''];
+  if (created.indexOf(CONFIG.SHEETS.TASKS) !== -1) {
+    const table = readTable_(CONFIG.SHEETS.TASKS);
+    [
+      { 'Task Name': 'Example: Plan the project', 'Description': 'Example row - edit or delete it. Define scope and objectives.', 'Assignee': 'Example: Alex', 'Start Date': date(-10), 'End Date': date(-6), 'Status': 'Completed', 'Priority': 'High', 'Progress %': 1 },
+      { 'Task Name': 'Example: Gather requirements', 'Description': 'Example row - edit or delete it.', 'Assignee': 'Example: Sam', 'Start Date': date(-5), 'End Date': date(4), 'Status': 'In Progress', 'Priority': 'High', 'Progress %': 0.5 },
+      { 'Task Name': 'Example: Design the first version', 'Description': 'Example row - edit or delete it.', 'Assignee': 'Example: Alex', 'Start Date': date(5), 'End Date': date(18), 'Status': 'Not Started', 'Priority': 'Medium', 'Progress %': 0 }
+    ].forEach((record, index) => {
+      taskIds[index] = generateTaskId(table.sheet);
+      record['Task ID'] = taskIds[index];
+      record['Dependencies'] = index > 0 ? taskIds[index - 1] : '';
+      record['Created Date'] = new Date();
+      setDurationFormula_(table, appendRecord_(table, record));
+    });
+  }
+  if (created.indexOf(CONFIG.SHEETS.TEAM) !== -1) {
+    const table = readTable_(CONFIG.SHEETS.TEAM);
+    [
+      { 'Name': 'Example: Alex', 'Role': 'Project manager', 'Email': 'alex@example.com', 'Department': 'Example', 'Capacity (tasks)': 5 },
+      { 'Name': 'Example: Sam', 'Role': 'Analyst', 'Email': 'sam@example.com', 'Department': 'Example', 'Capacity (tasks)': 3 }
+    ].forEach(record => {
+      record['Member ID'] = nextRecordId_(table.sheet, 'TM', 3);
+      appendRecord_(table, record);
+    });
+  }
+  if (created.indexOf(CONFIG.SHEETS.MILESTONES) !== -1) {
+    const table = readTable_(CONFIG.SHEETS.MILESTONES);
+    [
+      { 'Milestone ID': 'MS001', 'Milestone Name': 'Example: Requirements signed off', 'Description': 'Example row - edit or delete it.', 'Target Date': date(4), 'Status': 'In Progress', 'Dependencies': taskIds[1] },
+      { 'Milestone ID': 'MS002', 'Milestone Name': 'Example: Design approved', 'Description': 'Example row - edit or delete it.', 'Target Date': date(18), 'Status': 'Not Started', 'Dependencies': taskIds[2] }
+    ].forEach(record => appendRecord_(table, record));
+  }
+}
+
+function setupDashboardSheet_(sheet) {
+  const rows = [
+    ['Project Summary', ''],
+    ['Total Tasks:', '=COUNTA(Tasks!A2:A)'],
+    ['Completed Tasks:', '=COUNTIF(Tasks!H2:H,"Completed")'],
+    ['In Progress Tasks:', '=COUNTIF(Tasks!H2:H,"In Progress")'],
+    ['Overdue Tasks:', '=SUMPRODUCT(ISNUMBER(Tasks!F2:F)*(Tasks!F2:F<TODAY())*(Tasks!H2:H<>"Completed")*(Tasks!H2:H<>"Cancelled"))'],
+    ['Project Progress:', '=IFERROR(AVERAGEIF(Tasks!H2:H,"<>Cancelled",Tasks!J2:J),0)'],
+    ['Team Members:', '=COUNTA(Team!B2:B)'],
+    ['', ''],
+    ['Task Status Distribution', ''],
+    ['Not Started:', '=COUNTIF(Tasks!H2:H,"Not Started")'],
+    ['In Progress:', '=COUNTIF(Tasks!H2:H,"In Progress")'],
+    ['Completed:', '=COUNTIF(Tasks!H2:H,"Completed")'],
+    ['On Hold:', '=COUNTIF(Tasks!H2:H,"On Hold")'],
+    ['Cancelled:', '=COUNTIF(Tasks!H2:H,"Cancelled")']
+  ];
+  sheet.getRange(1, 1, rows.length, 2).setValues(rows);
+  sheet.getRange(1, 1).setFontWeight('bold').setFontSize(14);
+  sheet.getRange(9, 1).setFontWeight('bold').setFontSize(14);
+  sheet.getRange(6, 2).setNumberFormat('0%');
+  sheet.autoResizeColumns(1, 2);
+}
+
+/**
+ * Sheet access helpers (columns are found by their header)
+ */
+
+function readTable_(sheetName) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
+  if (!sheet) return null;
+  const values = sheet.getDataRange().getValues();
+  const headers = values[0].map(header => String(header).trim());
+  const rows = [];
+  for (let i = 1; i < values.length; i++) {
+    if (values[i].every(cell => cell === '' || cell === null)) continue;
+    const record = {};
+    headers.forEach((header, index) => {
+      if (header && !(header in record)) record[header] = values[i][index];
+    });
+    rows.push({ rowNumber: i + 1, record: record });
+  }
+  return { sheet: sheet, headers: headers, rows: rows };
+}
+
+function ensureHeaders_(sheet, required) {
+  const lastColumn = Math.max(sheet.getLastColumn(), 1);
+  const headers = sheet.getRange(1, 1, 1, lastColumn).getValues()[0].map(header => String(header).trim());
+  const missing = required.filter(header => headers.indexOf(header) === -1);
+  if (missing.length) sheet.getRange(1, headers.length + 1, 1, missing.length).setValues([missing]);
+}
+
+/** Append a row with each value under its header (formula-guarded); returns the new row number. */
+function appendRecord_(table, record) {
+  ensureHeaders_(table.sheet, Object.keys(record));
+  const lastColumn = table.sheet.getLastColumn();
+  table.headers = table.sheet.getRange(1, 1, 1, lastColumn).getValues()[0].map(header => String(header).trim());
+  table.sheet.appendRow(sanitizeRowValues_(table.headers.map(header => (Object.prototype.hasOwnProperty.call(record, header) ? record[header] : ''))));
+  return table.sheet.getLastRow();
+}
+
+/** Write only the changed cells, so formulas elsewhere in the row are kept. */
+function updateCells_(table, rowNumber, changes) {
+  Object.keys(changes).forEach(header => {
+    const index = table.headers.indexOf(header);
+    if (index !== -1) table.sheet.getRange(rowNumber, index + 1).setValue(changes[header]);
+  });
+}
+
+/** Duration (Days) = End - Start + 1, as a formula so it follows edits in the sheet. */
+function setDurationFormula_(table, rowNumber) {
+  const duration = table.headers.indexOf('Duration (Days)');
+  const start = table.headers.indexOf('Start Date');
+  const end = table.headers.indexOf('End Date');
+  if (duration === -1 || start === -1 || end === -1) return;
+  const startCell = columnLetter_(start + 1) + rowNumber;
+  const endCell = columnLetter_(end + 1) + rowNumber;
+  table.sheet.getRange(rowNumber, duration + 1)
+    .setFormula(`=IF(AND(ISNUMBER(${startCell}),ISNUMBER(${endCell})),DAYS(${endCell},${startCell})+1,"")`);
+}
+
+/**
+ * Records
+ */
+
+function taskFromRecord_(record, rowNumber, timeZone, todayKey) {
+  const startKey = dateKey_(record['Start Date'], timeZone);
+  const endKey = dateKey_(record['End Date'], timeZone);
+  const status = normalizeOption_(record['Status'], CONFIG.TASK_STATUSES) || 'Not Started';
+  return {
+    rowNumber: rowNumber,
+    id: String(record['Task ID'] === undefined ? '' : record['Task ID']).trim(),
+    name: textValue_(record['Task Name'], timeZone),
+    description: textValue_(record['Description'], timeZone),
+    assignee: textValue_(record['Assignee'], timeZone),
+    startKey: startKey,
+    endKey: endKey,
+    duration: startKey && endKey && endKey >= startKey ? inclusiveDays_(startKey, endKey) : null,
+    status: status,
+    priority: normalizeOption_(record['Priority'], CONFIG.PRIORITIES) || 'Medium',
+    progress: normalizeProgress_(record['Progress %']),
+    dependencies: parseDependencyList_(record['Dependencies']),
+    overdue: !!todayKey && isOpenStatus_(status) && !!endKey && endKey < todayKey,
+    conflicts: [],
+    waitingFor: []
+  };
+}
+
+/** Tasks that start before a task they depend on ends, and open dependencies. */
+function annotateDependencies_(tasks) {
+  const byId = {};
+  tasks.forEach(task => {
+    byId[task.id.toUpperCase()] = task;
+  });
+  tasks.forEach(task => {
+    task.dependencies.forEach(id => {
+      const dependency = byId[id];
+      if (!dependency) {
+        task.conflicts.push(`Depends on ${id}, which is not in the Tasks sheet.`);
+        return;
+      }
+      if (dependency.status === 'Cancelled') return; // a cancelled task holds nothing up
+      if (dependency.status !== 'Completed') task.waitingFor.push(id);
+      if (task.startKey && dependency.endKey && task.startKey <= dependency.endKey && task.status !== 'Completed') {
+        task.conflicts.push(`Starts ${formatDayKey_(task.startKey, 'MMM d')}, before ${id} ends (${formatDayKey_(dependency.endKey, 'MMM d')}).`);
+      }
+    });
+  });
+}
+
+function serializeTask_(task) {
+  return {
+    id: task.id,
+    name: task.name,
+    description: task.description,
+    assignee: task.assignee,
+    startDate: task.startKey,
+    endDate: task.endKey,
+    startLabel: task.startKey ? formatDayKey_(task.startKey, 'MMM d, yyyy') : '',
+    endLabel: task.endKey ? formatDayKey_(task.endKey, 'MMM d, yyyy') : '',
+    duration: task.duration,
+    status: task.status,
+    priority: task.priority,
+    progress: Math.round(task.progress * 100),
+    dependencies: task.dependencies,
+    waitingFor: task.waitingFor,
+    conflicts: task.conflicts,
+    overdue: task.overdue
+  };
+}
+
+function memberFromRecord_(record) {
+  const capacity = Number(record['Capacity (tasks)']);
+  return {
+    id: String(record['Member ID'] === undefined ? '' : record['Member ID']).trim(),
+    name: textValue_(record['Name'], ''),
+    role: textValue_(record['Role'], ''),
+    email: textValue_(record['Email'], ''),
+    department: textValue_(record['Department'], ''),
+    capacity: Number.isFinite(capacity) && capacity > 0 ? capacity : null
+  };
+}
+
+function milestoneFromRecord_(record, timeZone, todayKey) {
+  const targetKey = dateKey_(record['Target Date'], timeZone);
+  const status = normalizeOption_(record['Status'], CONFIG.MILESTONE_STATUSES) || 'Not Started';
+  return {
+    id: String(record['Milestone ID'] === undefined ? '' : record['Milestone ID']).trim(),
+    name: textValue_(record['Milestone Name'], timeZone),
+    targetKey: targetKey,
+    status: status,
+    overdue: !!targetKey && status !== 'Completed' && targetKey < todayKey,
+    daysLeft: targetKey ? daysBetweenKeys_(todayKey, targetKey) : null
+  };
+}
+
+function serializeMilestone_(milestone) {
+  return {
+    id: milestone.id,
+    name: milestone.name,
+    targetDate: milestone.targetKey,
+    targetLabel: milestone.targetKey ? formatDayKey_(milestone.targetKey, 'MMM d, yyyy') : '',
+    status: milestone.status,
+    overdue: milestone.overdue,
+    daysLeft: milestone.daysLeft
+  };
+}
+
+/**
+ * Values
+ */
+
+function isOpenStatus_(status) {
+  return status !== 'Completed' && status !== 'Cancelled';
+}
+
+/** Status after a progress change (when no status was chosen explicitly). */
+function statusForProgress_(progress, currentStatus) {
+  if (progress >= 1) return 'Completed';
+  if (progress <= 0) return currentStatus === 'In Progress' || currentStatus === 'Completed' ? 'Not Started' : currentStatus;
+  return currentStatus === 'Not Started' || currentStatus === 'Completed' ? 'In Progress' : currentStatus;
+}
+
+/** Progress as a fraction 0-1. Version 1.0 sometimes stored whole percentages (75 instead of 0.75). */
+function normalizeProgress_(value) {
+  const number = typeof value === 'number' ? value : parseFloat(String(value === null || value === undefined ? '' : value));
+  if (!isFinite(number) || number <= 0) return 0;
+  const fraction = number > 1 ? number / 100 : number;
+  return Math.min(fraction, 1);
+}
+
+/** Progress entered as a percentage 0-100. */
+function parseProgress_(value) {
+  const number = Number(value);
+  if (!isFinite(number) || number < 0 || number > 100) throw new Error('Progress must be a number from 0 to 100.');
+  return Math.round(number) / 100;
+}
+
+function requireOption_(value, options, label) {
+  const option = normalizeOption_(value, options);
+  if (!option) throw new Error(`"${value}" is not a valid ${label}. Choose one of: ${options.join(', ')}.`);
+  return option;
+}
+
+function normalizeOption_(value, options) {
+  const key = String(value === null || value === undefined ? '' : value).trim().toLowerCase();
+  return options.find(option => option.toLowerCase() === key) || '';
+}
+
+function cleanText_(value, maxLength, label) {
+  const text = String(value === null || value === undefined ? '' : value).trim();
+  if (text.length > maxLength) throw new Error(`${label} is too long (at most ${maxLength} characters).`);
+  return text;
+}
+
+/** Store typed text as text, so "=..." is not a formula and "007" or "2026-01-01" stays as typed. */
+function asText_(value) {
+  const text = String(value === null || value === undefined ? '' : value);
+  return text === '' ? '' : `'${text}`;
+}
+
+function textValue_(value, timeZone) {
+  if (value === null || value === undefined) return '';
+  if (isDate_(value)) return isNaN(value.getTime()) ? '' : Utilities.formatDate(value, timeZone || userTimeZone_(), 'yyyy-MM-dd');
+  return String(value).trim();
+}
+
+/** Parse a date input (YYYY-MM-DD) as midnight in the spreadsheet's time zone. */
+function parseDateInput_(value, timeZone, label, required) {
+  const text = String(value === null || value === undefined ? '' : value).trim();
+  if (!text) {
+    if (required) throw new Error(`Please choose a ${label.toLowerCase()}.`);
+    return '';
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) throw new Error(`${label} "${text}" is not a date (use YYYY-MM-DD).`);
+  const date = Utilities.parseDate(text, timeZone, 'yyyy-MM-dd');
+  if (Utilities.formatDate(date, timeZone, 'yyyy-MM-dd') !== text) throw new Error(`${label} "${text}" is not a valid calendar date.`);
+  return date;
+}
+
+/** yyyy-MM-dd of a date cell (or of text typed as YYYY-MM-DD), else ''. */
+function dateKey_(value, timeZone) {
+  if (isDate_(value)) return isNaN(value.getTime()) ? '' : Utilities.formatDate(value, timeZone, 'yyyy-MM-dd');
+  const text = String(value === null || value === undefined ? '' : value).trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : '';
+}
+
+function dateFromKey_(key, timeZone) {
+  return Utilities.parseDate(key, timeZone, 'yyyy-MM-dd');
+}
+
+function dayKey_(date, timeZone) {
+  return Utilities.formatDate(date, timeZone, 'yyyy-MM-dd');
+}
+
+function dayKeyToUtc_(key) {
+  const parts = key.split('-').map(Number);
+  return Date.UTC(parts[0], parts[1] - 1, parts[2]);
+}
+
+function shiftDayKey_(key, days) {
+  const parts = key.split('-').map(Number);
+  return new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + days)).toISOString().slice(0, 10);
+}
+
+function daysBetweenKeys_(fromKey, toKey) {
+  return Math.round((dayKeyToUtc_(toKey) - dayKeyToUtc_(fromKey)) / 86400000);
+}
+
+function formatDayKey_(key, pattern) {
+  return Utilities.formatDate(new Date(dayKeyToUtc_(key)), 'UTC', pattern);
+}
+
+function columnLetter_(column) {
+  let letters = '';
+  for (let n = column; n > 0; n = Math.floor((n - 1) / 26)) letters = String.fromCharCode(65 + ((n - 1) % 26)) + letters;
+  return letters;
+}
+
+function isDate_(value) {
+  return Object.prototype.toString.call(value) === '[object Date]';
+}
+
+function errorMessage_(error) {
+  return error && error.message ? error.message : String(error);
+}
+
+/**
+ * Run a change under the document lock and return { success: false, error } on failure.
+ */
+function runAction_(label, callback) {
+  const lock = LockService.getDocumentLock();
+  try {
+    if (lock && !lock.tryLock(20000)) throw new Error('Another ProjectFlow change is being saved. Please try again in a moment.');
+    const result = callback();
+    SpreadsheetApp.flush();
+    return result;
+  } catch (error) {
+    console.error(label, errorMessage_(error));
+    return { success: false, error: errorMessage_(error) };
+  } finally {
+    if (lock) lock.releaseLock();
+  }
 }

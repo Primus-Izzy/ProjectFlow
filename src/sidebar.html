@@ -3,17 +3,23 @@
 <head>
     <base target="_top">
     <style>
+        * {
+            box-sizing: border-box;
+        }
+
         body {
-            font-family: Arial, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
             margin: 0;
-            padding: 16px;
+            padding: 14px;
             background-color: #f8f9fa;
+            color: #202124;
+            font-size: 13px;
         }
 
         .header {
             text-align: center;
-            margin-bottom: 20px;
-            padding-bottom: 15px;
+            margin-bottom: 14px;
+            padding-bottom: 10px;
             border-bottom: 1px solid #e0e0e0;
         }
 
@@ -25,7 +31,7 @@
 
         .tabs {
             display: flex;
-            margin-bottom: 16px;
+            margin-bottom: 14px;
             background: white;
             border-radius: 8px;
             overflow: hidden;
@@ -33,12 +39,15 @@
         }
 
         .tab {
-            flex: 1;
+            flex: 1 1 auto;
             padding: 10px 2px;
             background: #f8f9fa;
             border: none;
             cursor: pointer;
-            font-size: 12px;
+            font-size: 11px;
+            font-family: inherit;
+            color: #202124;
+            white-space: nowrap;
         }
 
         .tab.active {
@@ -56,30 +65,30 @@
 
         .section {
             background: white;
-            padding: 16px;
+            padding: 14px;
             border-radius: 8px;
-            margin-bottom: 16px;
+            margin-bottom: 14px;
             box-shadow: 0 1px 3px rgba(0,0,0,0.1);
         }
 
         .section-title {
             font-weight: bold;
             color: #34a853;
-            margin-bottom: 12px;
-            font-size: 16px;
+            margin-bottom: 10px;
+            font-size: 15px;
             display: flex;
             align-items: center;
+            gap: 6px;
         }
 
-        .section-title .icon {
-            margin-right: 8px;
+        .section-title .push {
+            margin-left: auto;
         }
 
         .metric-card {
             background: #f8f9fa;
-            padding: 12px;
+            padding: 10px;
             border-radius: 6px;
-            margin-bottom: 8px;
             text-align: center;
         }
 
@@ -89,87 +98,85 @@
             color: #34a853;
         }
 
+        .metric-value.alert {
+            color: #d93025;
+        }
+
         .metric-label {
-            font-size: 12px;
-            color: #666;
-            margin-top: 4px;
+            font-size: 11px;
+            color: #5f6368;
+            margin-top: 2px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 10px;
         }
 
         .task-item {
-            padding: 12px;
+            padding: 10px;
             border: 1px solid #e0e0e0;
             border-radius: 6px;
             margin-bottom: 8px;
             background: #fafafa;
         }
 
+        .task-item.overdue {
+            border-left: 3px solid #d93025;
+        }
+
         .task-header {
             display: flex;
             justify-content: space-between;
-            align-items: center;
-            margin-bottom: 8px;
+            align-items: flex-start;
+            gap: 6px;
+            margin-bottom: 6px;
         }
 
         .task-name {
             font-weight: bold;
-            color: #34a853;
-            font-size: 14px;
+            color: #188038;
+            font-size: 13px;
+            word-break: break-word;
         }
 
-        .task-status {
-            padding: 2px 8px;
-            border-radius: 12px;
+        .task-id {
+            color: #5f6368;
+            font-size: 11px;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 2px 7px;
+            border-radius: 10px;
             font-size: 11px;
             font-weight: bold;
+            white-space: nowrap;
         }
 
-        .status-not-started {
-            background: #f5f5f5;
-            color: #666;
-        }
-
-        .status-in-progress {
-            background: #e3f2fd;
-            color: #1976d2;
-        }
-
-        .status-completed {
-            background: #e8f5e8;
-            color: #4caf50;
-        }
-
-        .status-on-hold {
-            background: #fff3e0;
-            color: #f57c00;
-        }
-
-        .priority-badge {
-            padding: 2px 6px;
-            border-radius: 4px;
-            font-size: 11px;
-            font-weight: bold;
-            margin-left: 4px;
-        }
-
-        .priority-high {
-            background: #ffebee;
-            color: #d32f2f;
-        }
-
-        .priority-medium {
-            background: #fff3e0;
-            color: #f57c00;
-        }
-
-        .priority-low {
-            background: #e8f5e8;
-            color: #388e3c;
-        }
+        .status-not-started { background: #f1f3f4; color: #5f6368; }
+        .status-in-progress { background: #e8f0fe; color: #1967d2; }
+        .status-completed { background: #e6f4ea; color: #188038; }
+        .status-on-hold { background: #fef7e0; color: #b06000; }
+        .status-cancelled { background: #f1f3f4; color: #5f6368; text-decoration: line-through; }
+        .status-at-risk { background: #fce8e6; color: #c5221f; }
+        .priority-critical { background: #fce8e6; color: #c5221f; }
+        .priority-high { background: #ffebee; color: #c62828; }
+        .priority-medium { background: #fff3e0; color: #b45309; }
+        .priority-low { background: #e8f5e9; color: #2e7d32; }
 
         .task-details {
             font-size: 12px;
-            color: #666;
-            margin-bottom: 4px;
+            color: #5f6368;
+            margin-bottom: 3px;
+            word-break: break-word;
+        }
+
+        .warning-text {
+            color: #b06000;
+            font-size: 11px;
         }
 
         .progress-bar {
@@ -177,68 +184,90 @@
             height: 6px;
             background: #e0e0e0;
             border-radius: 3px;
-            margin-top: 8px;
             overflow: hidden;
         }
 
         .progress-fill {
             height: 100%;
             background: #34a853;
-            transition: width 0.3s ease;
         }
 
-        .overdue {
-            border-left: 3px solid #f44336;
+        .task-controls {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+            margin-top: 8px;
+        }
+
+        .task-controls input[type="range"] {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .task-controls select {
+            width: 105px;
+            padding: 3px;
+            font-size: 11px;
         }
 
         .btn {
             background: #34a853;
             color: white;
             border: none;
-            padding: 10px 16px;
+            padding: 9px 14px;
             border-radius: 4px;
             cursor: pointer;
-            font-size: 14px;
-            margin: 4px 2px;
+            font-size: 13px;
+            margin: 4px 0;
             width: 100%;
+            font-family: inherit;
         }
 
         .btn:hover {
             background: #2e7d32;
         }
 
+        .btn:disabled {
+            background: #a8dab5;
+            cursor: default;
+        }
+
         .btn-small {
             width: auto;
-            padding: 6px 12px;
+            padding: 4px 10px;
             font-size: 12px;
+            margin: 0;
         }
 
         .btn-secondary {
-            background: #666;
+            background: #5f6368;
         }
 
         .btn-secondary:hover {
-            background: #555;
+            background: #3c4043;
         }
 
         .form-group {
-            margin-bottom: 12px;
+            margin-bottom: 10px;
         }
 
         .form-group label {
             display: block;
-            margin-bottom: 4px;
+            margin-bottom: 3px;
             font-weight: bold;
-            font-size: 13px;
+            font-size: 12px;
         }
 
-        .form-group input, .form-group select, .form-group textarea {
+        .form-group input,
+        .form-group select,
+        .form-group textarea,
+        .filters select {
             width: 100%;
-            padding: 8px;
-            border: 1px solid #ddd;
+            padding: 7px;
+            border: 1px solid #dadce0;
             border-radius: 4px;
             font-size: 13px;
-            box-sizing: border-box;
+            font-family: inherit;
         }
 
         .form-row {
@@ -247,36 +276,52 @@
             gap: 8px;
         }
 
-        .loading {
+        .filters {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            margin-bottom: 10px;
+        }
+
+        .loading,
+        .empty {
             text-align: center;
-            padding: 20px;
-            color: #666;
+            padding: 16px;
+            color: #5f6368;
         }
 
-        .success {
-            color: #28a745;
-            font-size: 13px;
-            margin-top: 8px;
+        .message {
+            padding: 8px 10px;
+            border-radius: 6px;
+            margin-bottom: 12px;
+            font-size: 12px;
+            word-break: break-word;
         }
 
-        .error {
-            color: #dc3545;
-            font-size: 13px;
-            margin-top: 8px;
+        .inline-result .message {
+            margin: 8px 0 0 0;
+        }
+
+        .message.success { background: #e6f4ea; color: #137333; }
+        .message.error { background: #fce8e6; color: #a50e0e; }
+        .message.info { background: #e8f0fe; color: #174ea6; }
+
+        .hidden {
+            display: none !important;
         }
 
         .team-member {
-            padding: 8px 12px;
+            padding: 8px 10px;
             border: 1px solid #e0e0e0;
             border-radius: 4px;
             margin-bottom: 6px;
             background: white;
-            font-size: 13px;
         }
 
         .member-name {
             font-weight: bold;
-            color: #34a853;
+            color: #188038;
+            word-break: break-word;
         }
 
         .workload-bar {
@@ -290,14 +335,29 @@
 
         .workload-fill {
             height: 100%;
-            background: #ff9800;
+            background: #f29900;
         }
 
-        .stats-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 8px;
-            margin-bottom: 16px;
+        .workload-fill.over {
+            background: #d93025;
+        }
+
+        .milestone {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 6px;
+            padding: 6px 0;
+            border-bottom: 1px solid #f1f3f4;
+            font-size: 12px;
+        }
+
+        .milestone:last-child {
+            border-bottom: none;
+        }
+
+        .required {
+            color: #d93025;
         }
 
         .plan-row {
@@ -325,7 +385,7 @@
         }
 
         .plan-row .plan-meta {
-            color: #666;
+            color: #5f6368;
             white-space: nowrap;
             font-size: 11px;
         }
@@ -347,13 +407,13 @@
 
         .all-clear {
             font-size: 12px;
-            color: #388e3c;
+            color: #2e7d32;
         }
 
         .dep-list {
             max-height: 180px;
             overflow-y: auto;
-            border: 1px solid #ddd;
+            border: 1px solid #dadce0;
             border-radius: 4px;
             padding: 6px;
             background: white;
@@ -369,62 +429,68 @@
 
         .hint {
             font-size: 11px;
-            color: #666;
+            color: #5f6368;
             margin-bottom: 8px;
         }
     </style>
 </head>
-<body>
+<body data-tab="<?= initialTab ?>">
     <div class="header">
-        <h2>📋 ProjectFlow</h2>
-        <p style="margin: 8px 0 0 0; font-size: 13px; color: #666;">
-            Simple project planning & task management
-        </p>
+        <h2>ProjectFlow</h2>
+        <p style="margin: 6px 0 0 0; font-size: 12px; color: #5f6368;">Simple project planning &amp; task management</p>
     </div>
 
+    <div id="message" class="message hidden" role="status" aria-live="polite"></div>
+
     <!-- Tabs -->
-    <div class="tabs">
-        <button class="tab active" onclick="showTab('dashboard')">Dashboard</button>
-        <button class="tab" onclick="showTab('tasks')">Tasks</button>
-        <button class="tab" onclick="showTab('plan')">Plan</button>
-        <button class="tab" onclick="showTab('create')">Create</button>
-        <button class="tab" onclick="showTab('team')">Team</button>
+    <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="dashboard" onclick="showTab('dashboard')">Dashboard</button>
+        <button class="tab" data-tab="tasks" onclick="showTab('tasks')">Tasks</button>
+        <button class="tab" data-tab="plan" onclick="showTab('plan')">Plan</button>
+        <button class="tab" data-tab="create" onclick="showTab('create')">Create</button>
+        <button class="tab" data-tab="team" onclick="showTab('team')">Team</button>
     </div>
 
     <!-- Dashboard Tab -->
     <div id="dashboard-tab" class="tab-content active">
         <div class="section">
-            <div class="section-title">
-                <span class="icon">📊</span>
-                Project Overview
+            <div class="section-title"><span class="icon" aria-hidden="true">📊</span> Project Overview</div>
+            <div id="setupPrompt" class="hidden">
+                <p class="task-details">Set up your project sheets (Tasks, Team, Milestones and a dashboard) to start. Existing sheets are kept.</p>
             </div>
-
-            <div class="stats-grid">
-                <div class="metric-card">
-                    <div class="metric-value" id="totalTasks">0</div>
-                    <div class="metric-label">Total Tasks</div>
+            <div id="overview">
+                <div class="stats-grid">
+                    <div class="metric-card">
+                        <div class="metric-value" id="totalTasks">-</div>
+                        <div class="metric-label">Total Tasks</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-value" id="completedTasks">-</div>
+                        <div class="metric-label">Completed</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-value" id="inProgressTasks">-</div>
+                        <div class="metric-label">In Progress</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-value" id="overdueTasks">-</div>
+                        <div class="metric-label">Overdue</div>
+                    </div>
                 </div>
-                <div class="metric-card">
-                    <div class="metric-value" id="completedTasks">0</div>
-                    <div class="metric-label">Completed</div>
+                <div class="metric-card" style="margin-bottom: 10px;">
+                    <div class="metric-value" id="averageProgress">-</div>
+                    <div class="metric-label">Average progress (cancelled tasks excluded)</div>
+                    <div class="progress-bar" style="margin-top: 6px;"><div class="progress-fill" id="averageProgressBar" style="width: 0%"></div></div>
                 </div>
-                <div class="metric-card">
-                    <div class="metric-value" id="inProgressTasks">0</div>
-                    <div class="metric-label">In Progress</div>
-                </div>
-                <div class="metric-card">
-                    <div class="metric-value" id="overdueTasks">0</div>
-                    <div class="metric-label">Overdue</div>
-                </div>
+                <div class="task-details" id="dueThisWeek"></div>
             </div>
+            <button class="btn" id="ganttButton" onclick="generateGantt()">Create Gantt Chart</button>
+            <button class="btn btn-secondary" id="setupButton" onclick="setupProject()">Setup Project</button>
+        </div>
 
-            <div class="metric-card">
-                <div class="metric-value" id="averageProgress">0%</div>
-                <div class="metric-label">Average Project Progress</div>
-            </div>
-
-            <button class="btn" onclick="generateGantt()">Generate Gantt Chart</button>
-            <button class="btn btn-secondary" onclick="setupProject()">Setup Project</button>
+        <div class="section">
+            <div class="section-title"><span class="icon" aria-hidden="true">🏁</span> Milestones</div>
+            <div id="milestonesContainer" class="loading">Loading milestones...</div>
         </div>
     </div>
 
@@ -432,14 +498,21 @@
     <div id="tasks-tab" class="tab-content">
         <div class="section">
             <div class="section-title">
-                <span class="icon">✅</span>
-                Task Management
-                <button class="btn btn-small" onclick="loadTasks()" style="margin-left: auto;">Refresh</button>
+                <span class="icon" aria-hidden="true">✅</span> Task Management
+                <button class="btn btn-small push" onclick="loadTasks()">Refresh</button>
             </div>
-
-            <div id="tasksContainer" class="loading">
-                Loading tasks...
+            <div class="filters">
+                <select id="statusFilter" onchange="renderTasks()" aria-label="Filter by status">
+                    <option value="open">Open tasks</option>
+                    <option value="overdue">Overdue</option>
+                    <option value="all">All tasks</option>
+                    <option value="Completed">Completed</option>
+                </select>
+                <select id="assigneeFilter" onchange="renderTasks()" aria-label="Filter by assignee">
+                    <option value="">Everyone</option>
+                </select>
             </div>
+            <div id="tasksContainer" class="loading">Loading tasks...</div>
         </div>
     </div>
 
@@ -447,112 +520,99 @@
     <div id="plan-tab" class="tab-content">
         <div class="section">
             <div class="section-title">
-                <span class="icon">🧭</span>
-                Critical Path
-                <button class="btn btn-small" onclick="loadPlan()" style="margin-left: auto;">Refresh</button>
+                <span class="icon" aria-hidden="true">🧭</span> Critical Path
+                <button class="btn btn-small push" onclick="loadPlan()">Refresh</button>
             </div>
-            <div id="criticalPathContainer" class="loading">Loading plan...</div>
-            <button class="btn" onclick="drawGanttChart()">Draw Gantt Chart</button>
-            <button class="btn btn-secondary" onclick="writeCriticalPathReport()">Write Critical Path Sheet</button>
-            <div id="planActionResult"></div>
+            <div id="criticalPathContainer"><div class="loading">Loading plan...</div></div>
+            <button class="btn" id="drawGanttButton" onclick="drawGanttChart()">Draw Gantt Chart</button>
+            <button class="btn btn-secondary" id="criticalReportButton" onclick="writeCriticalPathReport()">Write Critical Path Sheet</button>
+            <div id="planActionResult" class="inline-result" role="status" aria-live="polite"></div>
         </div>
 
         <div class="section">
-            <div class="section-title">
-                <span class="icon">⚠️</span>
-                Dependency Problems
-            </div>
-            <div id="dependencyIssues" class="loading">Checking dependencies...</div>
+            <div class="section-title"><span class="icon" aria-hidden="true">⚠️</span> Dependency Problems</div>
+            <div id="dependencyIssues"><div class="loading">Checking dependencies...</div></div>
         </div>
 
         <div class="section">
-            <div class="section-title">
-                <span class="icon">🔗</span>
-                Edit Dependencies
-            </div>
+            <div class="section-title"><span class="icon" aria-hidden="true">🔗</span> Edit Dependencies</div>
             <div class="hint">Pick a task, then tick every task it has to wait for.</div>
 
             <div class="form-group">
-                <label for="depTaskSelect">Task:</label>
+                <label for="depTaskSelect">Task</label>
                 <select id="depTaskSelect" onchange="renderDependencyChoices()">
                     <option value="">Select a task...</option>
                 </select>
             </div>
 
             <div class="form-group" role="group" aria-labelledby="depChoicesHeading">
-                <div id="depChoicesHeading" style="margin-bottom:4px;font-weight:bold;font-size:13px;">Waits on:</div>
+                <div id="depChoicesHeading" style="margin-bottom:4px;font-weight:bold;font-size:12px;">Waits on</div>
                 <div class="dep-list" id="depChoices">
-                    <span style="font-size:12px;color:#666;">Select a task first.</span>
+                    <span class="hint">Select a task first.</span>
                 </div>
             </div>
 
-            <button class="btn" onclick="saveDependencies()">Save Dependencies</button>
-            <div id="depResult"></div>
+            <button class="btn" id="saveDepsButton" onclick="saveDependencies()">Save Dependencies</button>
+            <div id="depResult" class="inline-result" role="status" aria-live="polite"></div>
         </div>
 
         <div class="section">
-            <div class="section-title">
-                <span class="icon">👤</span>
-                Workload by Assignee
-            </div>
-            <div id="workloadContainer" class="loading">Loading workload...</div>
+            <div class="section-title"><span class="icon" aria-hidden="true">👤</span> Workload by Assignee</div>
+            <div id="workloadContainer"><div class="loading">Loading workload...</div></div>
         </div>
     </div>
 
     <!-- Create Task Tab -->
     <div id="create-tab" class="tab-content">
         <div class="section">
-            <div class="section-title">
-                <span class="icon">➕</span>
-                Create New Task
-            </div>
-
-            <div class="form-group">
-                <label for="taskName">Task Name:</label>
-                <input type="text" id="taskName" placeholder="Enter task name">
-            </div>
-
-            <div class="form-group">
-                <label for="taskDescription">Description:</label>
-                <textarea id="taskDescription" rows="3" placeholder="Describe the task..."></textarea>
-            </div>
-
-            <div class="form-row">
+            <div class="section-title"><span class="icon" aria-hidden="true">➕</span> Create New Task</div>
+            <form id="createTaskForm" novalidate>
                 <div class="form-group">
-                    <label for="assignee">Assignee:</label>
-                    <select id="assignee">
-                        <option value="">Select assignee...</option>
-                    </select>
+                    <label for="taskName">Task name <span class="required">*</span></label>
+                    <input type="text" id="taskName" maxlength="200" placeholder="Enter task name">
                 </div>
-                <div class="form-group">
-                    <label for="priority">Priority:</label>
-                    <select id="priority">
-                        <option value="Low">Low</option>
-                        <option value="Medium" selected>Medium</option>
-                        <option value="High">High</option>
-                        <option value="Critical">Critical</option>
-                    </select>
-                </div>
-            </div>
 
-            <div class="form-row">
                 <div class="form-group">
-                    <label for="startDate">Start Date:</label>
-                    <input type="date" id="startDate">
+                    <label for="taskDescription">Description</label>
+                    <textarea id="taskDescription" rows="3" maxlength="5000" placeholder="Describe the task..."></textarea>
                 </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="assignee">Assignee</label>
+                        <select id="assignee">
+                            <option value="">Unassigned</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="priority">Priority</label>
+                        <select id="priority">
+                            <option value="Low">Low</option>
+                            <option value="Medium" selected>Medium</option>
+                            <option value="High">High</option>
+                            <option value="Critical">Critical</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="startDate">Start date <span class="required">*</span></label>
+                        <input type="date" id="startDate">
+                    </div>
+                    <div class="form-group">
+                        <label for="endDate">End date <span class="required">*</span></label>
+                        <input type="date" id="endDate">
+                    </div>
+                </div>
+
                 <div class="form-group">
-                    <label for="endDate">End Date:</label>
-                    <input type="date" id="endDate">
+                    <label for="dependencies">Depends on (task IDs)</label>
+                    <input type="text" id="dependencies" placeholder="e.g. TSK001, TSK002">
                 </div>
-            </div>
 
-            <div class="form-group">
-                <label for="dependencies">Dependencies (Task IDs):</label>
-                <input type="text" id="dependencies" placeholder="e.g., TSK001, TSK002">
-            </div>
-
-            <button class="btn" onclick="createTask()">Create Task</button>
-            <div id="createTaskResult"></div>
+                <button type="submit" class="btn" id="createButton">Create Task</button>
+            </form>
         </div>
     </div>
 
@@ -560,60 +620,243 @@
     <div id="team-tab" class="tab-content">
         <div class="section">
             <div class="section-title">
-                <span class="icon">👥</span>
-                Team Overview
-                <button class="btn btn-small" onclick="loadTeam()" style="margin-left: auto;">Refresh</button>
+                <span class="icon" aria-hidden="true">👥</span> Team Overview
+                <button class="btn btn-small push" onclick="loadTeam()">Refresh</button>
             </div>
-
-            <div id="teamContainer" class="loading">
-                Loading team members...
-            </div>
+            <div id="teamContainer" class="loading">Loading team members...</div>
+        </div>
+        <div class="section">
+            <div class="section-title">Add Team Member</div>
+            <form id="memberForm" novalidate>
+                <div class="form-group">
+                    <label for="memberName">Name <span class="required">*</span></label>
+                    <input type="text" id="memberName" maxlength="100" placeholder="Name used as assignee">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="memberRole">Role</label>
+                        <input type="text" id="memberRole" maxlength="200" placeholder="Designer">
+                    </div>
+                    <div class="form-group">
+                        <label for="memberCapacity">Capacity (tasks)</label>
+                        <input type="number" id="memberCapacity" min="1" max="1000" step="1" placeholder="5">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="memberEmail">Email</label>
+                        <input type="email" id="memberEmail" placeholder="name@example.com">
+                    </div>
+                    <div class="form-group">
+                        <label for="memberDepartment">Department</label>
+                        <input type="text" id="memberDepartment" maxlength="200" placeholder="Design">
+                    </div>
+                </div>
+                <button type="submit" class="btn" id="memberButton">Add Member</button>
+            </form>
         </div>
     </div>
 
     <script>
-        let tasks = [];
-        let teamMembers = [];
-        let plan = {};
+        var STATUSES = ['Not Started', 'In Progress', 'Completed', 'On Hold', 'Cancelled'];
+        var tasks = [];
+        var teamMembers = [];
+        var plan = null;
 
-        function escapeHtml(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
-
-        // Initialize the sidebar
         document.addEventListener('DOMContentLoaded', function() {
+            document.getElementById('createTaskForm').addEventListener('submit', createTask);
+            document.getElementById('memberForm').addEventListener('submit', addMember);
+            var container = document.getElementById('tasksContainer');
+            container.addEventListener('change', function(event) {
+                var taskId = event.target.getAttribute('data-task-id');
+                if (!taskId) return;
+                if (event.target.matches('input[type="range"]')) updateTaskProgress(taskId, event.target.value);
+                else if (event.target.matches('select')) updateTaskStatus(taskId, event.target.value);
+            });
+            container.addEventListener('input', function(event) {
+                if (event.target.matches('input[type="range"]')) {
+                    var label = document.getElementById('progress-' + event.target.getAttribute('data-task-id'));
+                    if (label) label.textContent = event.target.value + '%';
+                }
+            });
+            refreshAll();
+            showTab(document.body.getAttribute('data-tab') || 'dashboard');
+        });
+
+        function refreshAll() {
             loadDashboard();
             loadTasks();
             loadTeam();
-
-            // Set default dates
-            const today = new Date();
-            const nextWeek = new Date(today.getTime() + 7 * 24 * 60 * 60 * 1000);
-
-            document.getElementById('startDate').value = today.toISOString().split('T')[0];
-            document.getElementById('endDate').value = nextWeek.toISOString().split('T')[0];
-        });
+        }
 
         // Tab management
         function showTab(tabName) {
-            // Hide all tabs
-            const tabs = document.querySelectorAll('.tab-content');
-            tabs.forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(function(tab) {
+                tab.classList.toggle('active', tab.id === tabName + '-tab');
+            });
+            document.querySelectorAll('.tab').forEach(function(button) {
+                button.classList.toggle('active', button.getAttribute('data-tab') === tabName);
+            });
+            if (tabName === 'plan') loadPlan();
+        }
 
-            const tabButtons = document.querySelectorAll('.tab');
-            tabButtons.forEach(btn => btn.classList.remove('active'));
+        // Dashboard
+        function loadDashboard() {
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    var needsSetup = !result.success && result.needsSetup;
+                    document.getElementById('setupPrompt').classList.toggle('hidden', !needsSetup);
+                    document.getElementById('overview').classList.toggle('hidden', needsSetup);
+                    if (!result.success) {
+                        if (!needsSetup) showMessage('Could not load the overview: ' + result.error, 'error');
+                        document.getElementById('milestonesContainer').className = '';
+                        document.getElementById('milestonesContainer').innerHTML = '<div class="empty">' + escapeHtml(needsSetup ? 'No project yet.' : result.error) + '</div>';
+                        return;
+                    }
+                    var summary = result.summary;
+                    document.getElementById('totalTasks').textContent = summary.totalTasks;
+                    document.getElementById('completedTasks').textContent = summary.completedTasks;
+                    document.getElementById('inProgressTasks').textContent = summary.inProgressTasks;
+                    document.getElementById('overdueTasks').textContent = summary.overdueTasks;
+                    document.getElementById('overdueTasks').classList.toggle('alert', summary.overdueTasks > 0);
+                    document.getElementById('averageProgress').textContent = summary.averageProgress + '%';
+                    document.getElementById('averageProgressBar').style.width = Math.min(summary.averageProgress, 100) + '%';
+                    document.getElementById('dueThisWeek').textContent = summary.dueThisWeek ?
+                        summary.dueThisWeek + ' open task(s) due in the next 7 days.' : 'No open tasks due in the next 7 days.';
+                    if (!document.getElementById('startDate').value) setDefaultDates(result.today);
+                    renderMilestones(result.milestones);
+                })
+                .withFailureHandler(function(error) {
+                    showMessage('Could not load the overview: ' + errorText(error), 'error');
+                })
+                .getProjectSummary();
+        }
 
-            // Show selected tab
-            document.getElementById(tabName + '-tab').classList.add('active');
-            event.target.classList.add('active');
-
-            if (tabName === 'tasks') {
-                loadTasks();
-            } else if (tabName === 'team') {
-                loadTeam();
-            } else if (tabName === 'create') {
-                populateAssigneeSelect();
-            } else if (tabName === 'plan') {
-                loadPlan();
+        function renderMilestones(milestones) {
+            var container = document.getElementById('milestonesContainer');
+            container.className = '';
+            if (!milestones.length) {
+                container.innerHTML = '<div class="empty">No milestones. Add them in the Milestones sheet.</div>';
+                return;
             }
+            container.innerHTML = milestones.map(function(milestone) {
+                var when = milestone.targetLabel || 'No date';
+                if (milestone.overdue) when += ' (overdue)';
+                else if (milestone.status !== 'Completed' && milestone.daysLeft !== null && milestone.daysLeft >= 0) {
+                    when += milestone.daysLeft === 0 ? ' (today)' : ' (in ' + milestone.daysLeft + ' days)';
+                }
+                return '<div class="milestone"><div><strong>' + escapeHtml(milestone.name) + '</strong><div class="task-details"' +
+                    (milestone.overdue ? ' style="color:#d93025"' : '') + '>' + escapeHtml(when) + '</div></div>' +
+                    '<span class="badge ' + statusClass(milestone.status) + '">' + escapeHtml(milestone.status) + '</span></div>';
+            }).join('');
+        }
+
+        // Tasks
+        function loadTasks() {
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    var container = document.getElementById('tasksContainer');
+                    if (!result.success) {
+                        container.className = 'empty';
+                        container.textContent = result.needsSetup ? 'No Tasks sheet yet. Use Setup Project on the Dashboard tab.' : result.error;
+                        tasks = [];
+                        return;
+                    }
+                    tasks = result.tasks;
+                    updateAssigneeFilter();
+                    renderTasks();
+                })
+                .withFailureHandler(function(error) {
+                    var container = document.getElementById('tasksContainer');
+                    container.className = 'empty';
+                    container.textContent = 'Could not load tasks: ' + errorText(error);
+                })
+                .getTasks();
+        }
+
+        function updateAssigneeFilter() {
+            var select = document.getElementById('assigneeFilter');
+            var current = select.value;
+            var names = [];
+            tasks.forEach(function(task) {
+                if (task.assignee && names.indexOf(task.assignee) === -1) names.push(task.assignee);
+            });
+            names.sort();
+            select.innerHTML = '<option value="">Everyone</option><option value="__none__">Unassigned</option>' + names.map(function(name) {
+                return '<option value="' + escapeHtml(name) + '">' + escapeHtml(name) + '</option>';
+            }).join('');
+            select.value = current;
+            if (select.value !== current) select.value = '';
+        }
+
+        function renderTasks() {
+            var container = document.getElementById('tasksContainer');
+            container.className = '';
+            var filter = document.getElementById('statusFilter').value;
+            var assignee = document.getElementById('assigneeFilter').value;
+            var visible = tasks.filter(function(task) {
+                if (filter === 'open' && (task.status === 'Completed' || task.status === 'Cancelled')) return false;
+                if (filter === 'overdue' && !task.overdue) return false;
+                if (filter === 'Completed' && task.status !== 'Completed') return false;
+                if (assignee === '__none__' && task.assignee) return false;
+                if (assignee && assignee !== '__none__' && task.assignee !== assignee) return false;
+                return true;
+            });
+            if (!tasks.length) {
+                container.innerHTML = '<div class="empty">No tasks yet. Create your first task in the Create tab.</div>';
+                return;
+            }
+            if (!visible.length) {
+                container.innerHTML = '<div class="empty">No tasks match these filters.</div>';
+                return;
+            }
+            container.innerHTML = visible.map(function(task) {
+                var id = escapeHtml(task.id);
+                var dates = task.startLabel || task.endLabel ? escapeHtml((task.startLabel || '?') + ' - ' + (task.endLabel || '?')) : 'No dates';
+                var notes = '';
+                if (task.waitingFor.length && task.status !== 'Completed') notes += '<div class="warning-text">Waiting for ' + escapeHtml(task.waitingFor.join(', ')) + '</div>';
+                task.conflicts.forEach(function(conflict) { notes += '<div class="warning-text">' + escapeHtml(conflict) + '</div>'; });
+                return '<div class="task-item' + (task.overdue ? ' overdue' : '') + '">' +
+                    '<div class="task-header"><div><span class="task-name">' + escapeHtml(task.name || '(no name)') + '</span> <span class="task-id">' + id + '</span></div>' +
+                    '<span class="badge ' + statusClass(task.status) + '">' + escapeHtml(task.status) + '</span></div>' +
+                    '<div class="task-details"><span class="badge priority-' + escapeHtml(task.priority.toLowerCase()) + '">' + escapeHtml(task.priority) + '</span> ' +
+                    escapeHtml(task.assignee || 'Unassigned') + '</div>' +
+                    '<div class="task-details">' + dates + (task.duration ? ' (' + task.duration + ' days)' : '') +
+                    (task.overdue ? ' <strong style="color:#d93025">Overdue</strong>' : '') + '</div>' +
+                    (task.description ? '<div class="task-details">' + escapeHtml(task.description) + '</div>' : '') +
+                    (task.dependencies.length ? '<div class="task-details">Depends on ' + escapeHtml(task.dependencies.join(', ')) + '</div>' : '') +
+                    notes +
+                    '<div class="task-details" style="display:flex;justify-content:space-between;margin-top:6px;"><span>Progress</span><strong id="progress-' + id + '">' + task.progress + '%</strong></div>' +
+                    '<div class="progress-bar"><div class="progress-fill" style="width:' + task.progress + '%"></div></div>' +
+                    '<div class="task-controls">' +
+                    '<input type="range" min="0" max="100" step="5" value="' + task.progress + '" data-task-id="' + id + '" aria-label="Progress of ' + escapeHtml(task.name) + '">' +
+                    '<select data-task-id="' + id + '" aria-label="Status of ' + escapeHtml(task.name) + '">' +
+                    STATUSES.map(function(status) {
+                        return '<option value="' + escapeHtml(status) + '"' + (status === task.status ? ' selected' : '') + '>' + escapeHtml(status) + '</option>';
+                    }).join('') + '</select></div></div>';
+            }).join('');
+        }
+
+        function updateTaskProgress(taskId, progress) {
+            google.script.run
+                .withSuccessHandler(afterTaskUpdate)
+                .withFailureHandler(function(error) { showMessage('Error updating progress: ' + errorText(error), 'error'); })
+                .updateTaskProgress(taskId, Number(progress), '');
+        }
+
+        function updateTaskStatus(taskId, status) {
+            google.script.run
+                .withSuccessHandler(afterTaskUpdate)
+                .withFailureHandler(function(error) { showMessage('Error updating status: ' + errorText(error), 'error'); })
+                .updateTaskProgress(taskId, null, status);
+        }
+
+        function afterTaskUpdate(result) {
+            if (result && result.success) showMessage(result.message, 'success');
+            else showMessage((result && result.error) || 'The task could not be updated.', 'error');
+            loadDashboard();
+            loadTasks();
+            loadTeam();
         }
 
         // ---- Plan tab: critical path, dependency problems, workload ----
@@ -626,47 +869,54 @@
             google.script.run
                 .withSuccessHandler(function(result) {
                     if (!result.success) {
-                        showError('criticalPathContainer', result.error);
+                        plan = null;
+                        document.getElementById('criticalPathContainer').innerHTML = '<div class="empty">' +
+                            escapeHtml(result.needsSetup ? 'No Tasks sheet yet. Use Setup Project on the Dashboard tab.' : result.error) + '</div>';
                         document.getElementById('dependencyIssues').innerHTML = '';
                         document.getElementById('workloadContainer').innerHTML = '';
+                        populateDependencyTaskSelect([]);
                         return;
                     }
                     plan = result;
                     renderCriticalPath(result);
                     renderDependencyIssues(result);
                     renderWorkload(result.workload);
-                    populateDependencyTaskSelect(result.nodes);
+                    populateDependencyTaskSelect(result.tasks);
                 })
                 .withFailureHandler(function(error) {
-                    showError('criticalPathContainer', error.toString());
+                    document.getElementById('criticalPathContainer').innerHTML = '<div class="message error">Could not load the plan: ' + escapeHtml(errorText(error)) + '</div>';
+                    document.getElementById('dependencyIssues').innerHTML = '';
+                    document.getElementById('workloadContainer').innerHTML = '';
                 })
                 .getProjectPlan();
         }
 
         function renderCriticalPath(result) {
-            const container = document.getElementById('criticalPathContainer');
+            var container = document.getElementById('criticalPathContainer');
+            var cancelledNote = result.cancelledCount ? '<div class="hint">' + escapeHtml(result.cancelledCount) +
+                ' cancelled task(s) are left out of the plan.</div>' : '';
 
             if (!result.taskCount) {
-                container.innerHTML = '<div style="font-size:12px;color:#666;">No tasks yet, so there is nothing to schedule.</div>';
+                container.innerHTML = '<div class="hint">No tasks to schedule yet.</div>' + cancelledNote;
                 return;
             }
             if (result.hasCycle) {
                 container.innerHTML = '<div class="issue blocking">These tasks wait on each other in a circle, so no schedule exists: '
                     + escapeHtml(result.cycleMembers.join(', '))
-                    + '. Fix the loop in the Edit Dependencies section below.</div>';
+                    + '. Fix the loop in the Edit Dependencies section below.</div>' + cancelledNote;
                 return;
             }
 
-            let html = '<div class="metric-card"><div class="metric-value">'
+            var html = '<div class="metric-card" style="margin-bottom:8px;"><div class="metric-value">'
                 + escapeHtml(result.projectDuration)
-                + '</div><div class="metric-label">Days from first start to last finish</div></div>';
+                + '</div><div class="metric-label">Days from first start to last finish, following the dependencies</div></div>';
 
             html += '<div class="hint">'
                 + escapeHtml(result.criticalPath.length) + ' of ' + escapeHtml(result.taskCount)
-                + ' tasks have zero slack. Delay any of them and the whole project slips.</div>';
+                + ' tasks have zero slack. Delay any of them and the whole project slips.</div>' + cancelledNote;
 
             if (!result.criticalPath.length) {
-                html += '<div style="font-size:12px;color:#666;">No task has zero slack.</div>';
+                html += '<div class="hint">No task has zero slack.</div>';
             } else {
                 result.criticalPath.forEach(function(node) {
                     html += '<div class="plan-row critical">'
@@ -677,7 +927,7 @@
                 });
             }
 
-            const slackRows = result.nodes.filter(function(n) { return !n.critical; });
+            var slackRows = result.nodes.filter(function(n) { return !n.critical; });
             if (slackRows.length) {
                 html += '<div class="hint" style="margin-top:10px;">Tasks with slack</div>';
                 slackRows.forEach(function(node) {
@@ -692,8 +942,8 @@
         }
 
         function renderDependencyIssues(result) {
-            const container = document.getElementById('dependencyIssues');
-            let html = '';
+            var container = document.getElementById('dependencyIssues');
+            var html = '';
 
             if (result.hasCycle) {
                 html += '<div class="issue blocking">Circular dependency: '
@@ -719,304 +969,144 @@
         }
 
         function renderWorkload(workload) {
-            const container = document.getElementById('workloadContainer');
+            var container = document.getElementById('workloadContainer');
 
             if (!workload || !workload.length) {
-                container.innerHTML = '<div style="font-size:12px;color:#666;">No tasks to count.</div>';
+                container.innerHTML = '<div class="hint">No tasks to count.</div>';
                 return;
             }
 
-            let html = '';
+            var html = '';
             workload.forEach(function(w) {
                 html += '<div class="team-member">'
                     + '<div class="member-name">' + escapeHtml(w.assignee) + '</div>'
-                    + '<div style="font-size:12px;color:#666;">'
+                    + '<div class="task-details">'
                     + escapeHtml(w.openTasks) + ' open · ' + escapeHtml(w.completedTasks) + ' done · '
-                    + escapeHtml(w.overdueTasks) + ' overdue</div>'
-                    + '<div style="font-size:11px;color:#666;">' + escapeHtml(w.openDays)
+                    + escapeHtml(w.overdueTasks) + ' overdue'
+                    + (w.cancelledTasks ? ' · ' + escapeHtml(w.cancelledTasks) + ' cancelled' : '') + '</div>'
+                    + '<div class="hint" style="margin-bottom:0;">' + escapeHtml(w.openDays)
                     + ' scheduled days still open</div>'
                     + '</div>';
             });
             container.innerHTML = html;
         }
 
-        function populateDependencyTaskSelect(nodes) {
-            const select = document.getElementById('depTaskSelect');
-            const previous = select.value;
+        function populateDependencyTaskSelect(planTasks) {
+            var select = document.getElementById('depTaskSelect');
+            var previous = select.value;
             select.innerHTML = '<option value="">Select a task...</option>';
 
-            (nodes || []).forEach(function(node) {
-                select.add(new Option(node.id + ' — ' + node.name, node.id));
+            (planTasks || []).forEach(function(task) {
+                select.add(new Option(task.id + ' — ' + task.name + (task.status === 'Cancelled' ? ' (cancelled)' : ''), task.id));
             });
             if (previous) select.value = previous;
+            if (!select.value) select.value = '';
             renderDependencyChoices();
         }
 
         function renderDependencyChoices() {
-            const container = document.getElementById('depChoices');
-            const selectedId = document.getElementById('depTaskSelect').value;
+            var container = document.getElementById('depChoices');
+            var selectedId = document.getElementById('depTaskSelect').value;
 
-            if (!selectedId || !plan.nodes) {
-                container.innerHTML = '<span style="font-size:12px;color:#666;">Select a task first.</span>';
+            if (!selectedId || !plan || !plan.tasks) {
+                container.innerHTML = '<span class="hint">Select a task first.</span>';
                 return;
             }
 
-            const selected = plan.nodes.filter(function(n) { return n.id === selectedId; })[0];
-            const current = selected ? selected.dependsOn : [];
-            const others = plan.nodes.filter(function(n) { return n.id !== selectedId; });
+            var selected = plan.tasks.filter(function(t) { return t.id === selectedId; })[0];
+            var current = selected ? selected.dependencies : [];
+            var others = plan.tasks.filter(function(t) { return t.id !== selectedId; });
+            var knownKeys = others.map(function(t) { return t.key; });
+            var dropped = current.filter(function(key) { return knownKeys.indexOf(key) === -1; });
 
+            var html = '';
             if (!others.length) {
-                container.innerHTML = '<span style="font-size:12px;color:#666;">There is no other task to wait for.</span>';
-                return;
+                html = '<span class="hint">There is no other task to wait for.</span>';
             }
-
-            let html = '';
-            others.forEach(function(node, i) {
-                const inputId = 'depOpt' + i;
-                const checked = current.indexOf(node.id) !== -1 ? ' checked' : '';
-                html += '<label for="' + escapeHtml(inputId) + '">'
-                    + '<input type="checkbox" id="' + escapeHtml(inputId) + '" value="'
-                    + escapeHtml(node.id) + '"' + checked + '> '
-                    + escapeHtml(node.id) + ' — ' + escapeHtml(node.name)
+            others.forEach(function(task, i) {
+                var inputId = 'depOpt' + i;
+                var checked = current.indexOf(task.key) !== -1 ? ' checked' : '';
+                html += '<label for="' + inputId + '">'
+                    + '<input type="checkbox" id="' + inputId + '" value="'
+                    + escapeHtml(task.id) + '"' + checked + '> '
+                    + escapeHtml(task.id) + ' — ' + escapeHtml(task.name)
+                    + (task.status === 'Cancelled' ? ' (cancelled)' : '')
                     + '</label>';
             });
+            if (dropped.length) {
+                html += '<div class="warning-text" style="margin-top:4px;">Removed when you save (not another task in the sheet): '
+                    + escapeHtml(dropped.join(', ')) + '</div>';
+            }
             container.innerHTML = html;
         }
 
         function saveDependencies() {
-            const taskId = document.getElementById('depTaskSelect').value;
+            var taskId = document.getElementById('depTaskSelect').value;
             if (!taskId) {
-                showError('depResult', 'Select a task first.');
+                showInline('depResult', 'Select a task first.', 'error');
                 return;
             }
 
-            const chosen = [];
-            const boxes = document.querySelectorAll('#depChoices input[type=checkbox]');
-            boxes.forEach(function(box) { if (box.checked) chosen.push(box.value); });
+            var chosen = [];
+            document.querySelectorAll('#depChoices input[type=checkbox]').forEach(function(box) {
+                if (box.checked) chosen.push(box.value);
+            });
 
-            document.getElementById('depResult').innerHTML = '<div class="loading">Saving...</div>';
-
+            busy('saveDepsButton', true);
+            showInline('depResult', 'Saving...', 'info');
             google.script.run
                 .withSuccessHandler(function(result) {
-                    document.getElementById('depResult').innerHTML = '';
-                    if (result.success) {
-                        showSuccess('depResult', result.message);
+                    busy('saveDepsButton', false);
+                    if (result && result.success) {
+                        showInline('depResult', result.message, 'success');
                         loadPlan();
                         loadTasks();
                     } else {
-                        showError('depResult', result.error);
+                        showInline('depResult', (result && result.error) || 'The dependencies could not be saved.', 'error');
                     }
                 })
                 .withFailureHandler(function(error) {
-                    document.getElementById('depResult').innerHTML = '';
-                    showError('depResult', error.toString());
+                    busy('saveDepsButton', false);
+                    showInline('depResult', 'Error saving dependencies: ' + errorText(error), 'error');
                 })
                 .setTaskDependencies(taskId, chosen);
         }
 
         function drawGanttChart() {
-            document.getElementById('planActionResult').innerHTML = '<div class="loading">Drawing chart...</div>';
-
+            busy('drawGanttButton', true);
+            showInline('planActionResult', 'Drawing chart...', 'info');
             google.script.run
                 .withSuccessHandler(function(result) {
-                    document.getElementById('planActionResult').innerHTML = '';
-                    if (result.success) {
-                        showSuccess('planActionResult', result.message);
-                    } else {
-                        showError('planActionResult', result.error);
-                    }
+                    busy('drawGanttButton', false);
+                    showResult('planActionResult', result, 'The Gantt chart could not be drawn.');
                 })
                 .withFailureHandler(function(error) {
-                    document.getElementById('planActionResult').innerHTML = '';
-                    showError('planActionResult', error.toString());
+                    busy('drawGanttButton', false);
+                    showInline('planActionResult', 'Error drawing the Gantt chart: ' + errorText(error), 'error');
                 })
                 .generateGanttChart();
         }
 
         function writeCriticalPathReport() {
-            document.getElementById('planActionResult').innerHTML = '<div class="loading">Building report...</div>';
-
+            busy('criticalReportButton', true);
+            showInline('planActionResult', 'Building report...', 'info');
             google.script.run
                 .withSuccessHandler(function(result) {
-                    document.getElementById('planActionResult').innerHTML = '';
-                    if (result.success) {
-                        showSuccess('planActionResult', result.message);
-                    } else {
-                        showError('planActionResult', result.error);
-                    }
+                    busy('criticalReportButton', false);
+                    showResult('planActionResult', result, 'The critical path report could not be written.');
                 })
                 .withFailureHandler(function(error) {
-                    document.getElementById('planActionResult').innerHTML = '';
-                    showError('planActionResult', error.toString());
+                    busy('criticalReportButton', false);
+                    showInline('planActionResult', 'Error writing the report: ' + errorText(error), 'error');
                 })
                 .createCriticalPathReport();
         }
 
-        // Load dashboard data
-        function loadDashboard() {
-            google.script.run
-                .withSuccessHandler(function(result) {
-                    if (result.success) {
-                        const summary = result.summary;
-                        document.getElementById('totalTasks').textContent = summary.totalTasks;
-                        document.getElementById('completedTasks').textContent = summary.completedTasks;
-                        document.getElementById('inProgressTasks').textContent = summary.inProgressTasks;
-                        document.getElementById('overdueTasks').textContent = summary.overdueTasks;
-                        document.getElementById('averageProgress').textContent = summary.averageProgress.toFixed(1) + '%';
-                    }
-                })
-                .withFailureHandler(console.error)
-                .getProjectSummary();
-        }
-
-        // Load tasks
-        function loadTasks() {
-            document.getElementById('tasksContainer').innerHTML = '<div class="loading">Loading tasks...</div>';
-
-            google.script.run
-                .withSuccessHandler(function(result) {
-                    if (result.success) {
-                        tasks = result.tasks;
-                        displayTasks(result.tasks);
-                    } else {
-                        showError('tasksContainer', result.error);
-                    }
-                })
-                .withFailureHandler(function(error) {
-                    showError('tasksContainer', error.toString());
-                })
-                .getTasks();
-        }
-
-        function displayTasks(taskList) {
-            const container = document.getElementById('tasksContainer');
-
-            if (taskList.length === 0) {
-                container.innerHTML = '<div style="text-align: center; color: #666; padding: 20px;">No tasks yet. Create your first task to get started.</div>';
-                return;
-            }
-
-            let html = '';
-            const today = new Date();
-
-            taskList.forEach(task => {
-                const endDate = new Date(task['End Date']);
-                const isOverdue = endDate < today && task.Status !== 'Completed';
-                const progress = (task['Progress %'] || 0) * 100;
-
-                const statusClass = task.Status.toLowerCase().replace(/\s+/g, '-');
-                const priorityClass = task.Priority.toLowerCase();
-
-                html += `
-                    <div class="task-item ${isOverdue ? 'overdue' : ''}">
-                        <div class="task-header">
-                            <div>
-                                <span class="task-name">${escapeHtml(task['Task Name'])}</span>
-                                <span class="priority-badge priority-${escapeHtml(priorityClass)}">${escapeHtml(task.Priority)}</span>
-                            </div>
-                            <span class="task-status status-${escapeHtml(statusClass)}">${escapeHtml(task.Status)}</span>
-                        </div>
-                        <div class="task-details">
-                            <strong>Assignee:</strong> ${escapeHtml(task.Assignee)}<br>
-                            <strong>Duration:</strong> ${escapeHtml(task['Duration (Days)'])} days<br>
-                            <strong>Dates:</strong> ${new Date(task['Start Date']).toLocaleDateString()} - ${new Date(task['End Date']).toLocaleDateString()}
-                        </div>
-                        <div class="task-details">${escapeHtml(task.Description)}</div>
-                        <div style="margin-top: 8px;">
-                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-                                <span style="font-size: 12px; color: #666;">Progress</span>
-                                <span style="font-size: 12px; font-weight: bold;">${progress.toFixed(0)}%</span>
-                            </div>
-                            <div class="progress-bar">
-                                <div class="progress-fill" style="width: ${progress}%"></div>
-                            </div>
-                        </div>
-                        <div style="margin-top: 8px;">
-                            <input type="range" min="0" max="100" value="${progress}"
-                                   onchange="updateTaskProgress(${escapeHtml(JSON.stringify(String(task['Task ID'])))}, this.value)"
-                                   style="width: 70%; margin-right: 8px;">
-                            <select onchange="updateTaskStatus(${escapeHtml(JSON.stringify(String(task['Task ID'])))}, this.value)" style="width: 25%; padding: 4px; font-size: 12px;">
-                                <option value="Not Started" ${task.Status === 'Not Started' ? 'selected' : ''}>Not Started</option>
-                                <option value="In Progress" ${task.Status === 'In Progress' ? 'selected' : ''}>In Progress</option>
-                                <option value="Completed" ${task.Status === 'Completed' ? 'selected' : ''}>Completed</option>
-                                <option value="On Hold" ${task.Status === 'On Hold' ? 'selected' : ''}>On Hold</option>
-                            </select>
-                        </div>
-                    </div>
-                `;
-            });
-
-            container.innerHTML = html;
-        }
-
-        // Load team members
-        function loadTeam() {
-            document.getElementById('teamContainer').innerHTML = '<div class="loading">Loading team...</div>';
-
-            google.script.run
-                .withSuccessHandler(function(result) {
-                    if (result.success) {
-                        teamMembers = result.members;
-                        displayTeam(result.members);
-                        populateAssigneeSelect();
-                    } else {
-                        showError('teamContainer', result.error);
-                    }
-                })
-                .withFailureHandler(function(error) {
-                    showError('teamContainer', error.toString());
-                })
-                .getTeamMembers();
-        }
-
-        function displayTeam(members) {
-            const container = document.getElementById('teamContainer');
-
-            if (members.length === 0) {
-                container.innerHTML = '<div style="text-align: center; color: #666; padding: 20px;">No team members yet. Set up your project first.</div>';
-                return;
-            }
-
-            let html = '';
-            members.forEach(member => {
-                const workload = (member['Workload %'] || 0) * 100;
-
-                html += `
-                    <div class="team-member">
-                        <div style="display: flex; justify-content: space-between; align-items: center;">
-                            <div>
-                                <div class="member-name">${escapeHtml(member.Name)}</div>
-                                <div style="font-size: 12px; color: #666;">${escapeHtml(member.Role)} • ${escapeHtml(member.Department)}</div>
-                            </div>
-                            <div style="text-align: right;">
-                                <div style="font-size: 12px; font-weight: bold;">${escapeHtml(member['Active Tasks'])} tasks</div>
-                                <div style="font-size: 11px; color: #666;">Workload: ${workload.toFixed(0)}%</div>
-                            </div>
-                        </div>
-                        <div class="workload-bar">
-                            <div class="workload-fill" style="width: ${Math.min(workload, 100)}%"></div>
-                        </div>
-                    </div>
-                `;
-            });
-
-            container.innerHTML = html;
-        }
-
-        function populateAssigneeSelect() {
-            const select = document.getElementById('assignee');
-            select.innerHTML = '<option value="">Select assignee...</option>';
-
-            teamMembers.forEach(member => {
-                const option = new Option(member.Name, member.Name);
-                select.add(option);
-            });
-        }
-
-        // Create new task
-        function createTask() {
-            const taskData = {
-                taskName: document.getElementById('taskName').value,
+        // Create task
+        function createTask(event) {
+            event.preventDefault();
+            var taskData = {
+                taskName: document.getElementById('taskName').value.trim(),
                 description: document.getElementById('taskDescription').value,
                 assignee: document.getElementById('assignee').value,
                 priority: document.getElementById('priority').value,
@@ -1024,126 +1114,204 @@
                 endDate: document.getElementById('endDate').value,
                 dependencies: document.getElementById('dependencies').value
             };
-
-            // Validate required fields
-            if (!taskData.taskName || !taskData.assignee || !taskData.startDate || !taskData.endDate) {
-                showError('createTaskResult', 'Please fill in all required fields');
+            if (!taskData.taskName || !taskData.startDate || !taskData.endDate) {
+                showMessage('Please enter a task name, a start date and an end date.', 'error');
                 return;
             }
-
-            document.getElementById('createTaskResult').innerHTML = '<div class="loading">Creating task...</div>';
-
+            if (taskData.endDate < taskData.startDate) {
+                showMessage('The end date is before the start date.', 'error');
+                return;
+            }
+            busy('createButton', true);
+            showMessage('Creating task...', 'info');
             google.script.run
                 .withSuccessHandler(function(result) {
-                    if (result.success) {
-                        showSuccess('createTaskResult', result.message);
-                        // Clear form
+                    busy('createButton', false);
+                    if (result && result.success) {
+                        showMessage(result.message, 'success');
                         document.getElementById('taskName').value = '';
                         document.getElementById('taskDescription').value = '';
-                        document.getElementById('assignee').value = '';
                         document.getElementById('dependencies').value = '';
-
-                        loadDashboard();
-                        loadTasks();
+                        refreshAll();
                     } else {
-                        showError('createTaskResult', result.error);
+                        showMessage((result && result.error) || 'The task could not be created.', 'error');
                     }
                 })
                 .withFailureHandler(function(error) {
-                    showError('createTaskResult', error.toString());
+                    busy('createButton', false);
+                    showMessage('Error creating task: ' + errorText(error), 'error');
                 })
                 .createTask(taskData);
         }
 
-        // Update task progress
-        function updateTaskProgress(taskId, progress) {
-            const status = progress == 100 ? 'Completed' : progress > 0 ? 'In Progress' : 'Not Started';
-
+        // Team
+        function loadTeam() {
             google.script.run
                 .withSuccessHandler(function(result) {
-                    if (result.success) {
-                        loadDashboard();
-                        loadTasks();
+                    var container = document.getElementById('teamContainer');
+                    container.className = '';
+                    if (!result.success) {
+                        teamMembers = [];
+                        container.innerHTML = '<div class="empty">' + escapeHtml(result.error) + '</div>';
+                        populateAssigneeSelect();
+                        return;
+                    }
+                    teamMembers = result.members;
+                    displayTeam(result.members);
+                    populateAssigneeSelect();
+                })
+                .withFailureHandler(function(error) {
+                    var container = document.getElementById('teamContainer');
+                    container.className = '';
+                    container.innerHTML = '<div class="empty">Could not load the team: ' + escapeHtml(errorText(error)) + '</div>';
+                })
+                .getTeamMembers();
+        }
+
+        function displayTeam(members) {
+            var container = document.getElementById('teamContainer');
+            if (!members.length) {
+                container.innerHTML = '<div class="empty">No team members yet. Add them below or in the Team sheet.</div>';
+                return;
+            }
+            container.innerHTML = members.map(function(member) {
+                var details = [member.role, member.department].filter(Boolean).join(' - ');
+                var workload = member.workload === null ? '' :
+                    '<div class="workload-bar"><div class="workload-fill' + (member.workload > 100 ? ' over' : '') + '" style="width:' + Math.min(member.workload, 100) + '%"></div></div>';
+                return '<div class="team-member"><div style="display:flex;justify-content:space-between;gap:6px;">' +
+                    '<div><div class="member-name">' + escapeHtml(member.name) + '</div>' +
+                    (details ? '<div class="task-details">' + escapeHtml(details) + '</div>' : '') + '</div>' +
+                    '<div style="text-align:right;"><div style="font-size:12px;font-weight:bold;">' + member.activeTasks + ' open</div>' +
+                    '<div class="task-details">' + (member.workload === null ? 'No capacity set' : 'Workload ' + member.workload + '%') + '</div>' +
+                    (member.overdueTasks ? '<div class="warning-text" style="color:#d93025">' + member.overdueTasks + ' overdue</div>' : '') +
+                    '</div></div>' + workload + '</div>';
+            }).join('');
+        }
+
+        function populateAssigneeSelect() {
+            var select = document.getElementById('assignee');
+            var current = select.value;
+            select.innerHTML = '<option value="">Unassigned</option>' + teamMembers.map(function(member) {
+                return '<option value="' + escapeHtml(member.name) + '">' + escapeHtml(member.name) + '</option>';
+            }).join('');
+            select.value = current;
+            if (select.value !== current) select.value = '';
+        }
+
+        function addMember(event) {
+            event.preventDefault();
+            var member = {
+                name: document.getElementById('memberName').value.trim(),
+                role: document.getElementById('memberRole').value,
+                email: document.getElementById('memberEmail').value.trim(),
+                department: document.getElementById('memberDepartment').value,
+                capacity: document.getElementById('memberCapacity').value
+            };
+            if (!member.name) {
+                showMessage('Please enter the member\'s name.', 'error');
+                return;
+            }
+            busy('memberButton', true);
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    busy('memberButton', false);
+                    if (result && result.success) {
+                        showMessage(result.message, 'success');
+                        document.getElementById('memberForm').reset();
+                        loadTeam();
                     } else {
-                        alert('Error updating progress: ' + result.error);
+                        showMessage((result && result.error) || 'The member could not be added.', 'error');
                     }
                 })
                 .withFailureHandler(function(error) {
-                    alert('Error updating progress: ' + error.toString());
+                    busy('memberButton', false);
+                    showMessage('Error adding member: ' + errorText(error), 'error');
                 })
-                .updateTaskProgress(taskId, parseInt(progress), status);
+                .addTeamMember(member);
         }
 
-        function updateTaskStatus(taskId, status) {
-            const progress = status === 'Completed' ? 100 : status === 'In Progress' ? 50 : 0;
-
-            google.script.run
-                .withSuccessHandler(function(result) {
-                    if (result.success) {
-                        loadDashboard();
-                        loadTasks();
-                    } else {
-                        alert('Error updating status: ' + result.error);
-                    }
-                })
-                .withFailureHandler(function(error) {
-                    alert('Error updating status: ' + error.toString());
-                })
-                .updateTaskProgress(taskId, progress, status);
-        }
-
-        // Generate Gantt chart
+        // Dashboard actions
         function generateGantt() {
+            busy('ganttButton', true);
+            showMessage('Creating the Gantt chart...', 'info');
             google.script.run
                 .withSuccessHandler(function(result) {
-                    if (result.success) {
-                        showSuccess('dashboard-tab', result.message);
-                    } else {
-                        showError('dashboard-tab', result.error);
-                    }
+                    busy('ganttButton', false);
+                    if (result && result.success) showMessage(result.message, 'success');
+                    else if (result && result.cancelled) showMessage(result.message, 'info');
+                    else showMessage((result && result.error) || 'The Gantt chart could not be created.', 'error');
                 })
                 .withFailureHandler(function(error) {
-                    showError('dashboard-tab', error.toString());
+                    busy('ganttButton', false);
+                    showMessage('Error creating the Gantt chart: ' + errorText(error), 'error');
                 })
                 .generateGanttChart();
         }
 
-        // Setup project
         function setupProject() {
+            busy('setupButton', true);
+            showMessage('Setting up the project sheets...', 'info');
             google.script.run
                 .withSuccessHandler(function(result) {
-                    if (result.success) {
-                        showSuccess('dashboard-tab', result.message);
-                        loadDashboard();
-                        loadTasks();
-                        loadTeam();
-                    } else {
-                        showError('dashboard-tab', result.error);
-                    }
+                    busy('setupButton', false);
+                    if (result && result.success) showMessage(result.message, 'success');
+                    else showMessage((result && result.error) || 'Setup did not complete.', 'error');
+                    refreshAll();
                 })
                 .withFailureHandler(function(error) {
-                    showError('dashboard-tab', error.toString());
+                    busy('setupButton', false);
+                    showMessage('Error setting up the project: ' + errorText(error), 'error');
                 })
-                .setupProject();
+                .setupProjectWorkspace();
         }
 
         // Utility functions
-        function showSuccess(elementId, message) {
-            const element = document.getElementById(elementId);
-            const successDiv = document.createElement('div');
-            successDiv.className = 'success';
-            successDiv.textContent = message;
-            element.appendChild(successDiv);
-            setTimeout(() => successDiv.remove(), 3000);
+        function setDefaultDates(todayKey) {
+            if (!todayKey) return;
+            var parts = todayKey.split('-').map(Number);
+            var nextWeek = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + 7)).toISOString().slice(0, 10);
+            document.getElementById('startDate').value = todayKey;
+            document.getElementById('endDate').value = nextWeek;
         }
 
-        function showError(elementId, error) {
-            const element = document.getElementById(elementId);
-            const errorDiv = document.createElement('div');
-            errorDiv.className = 'error';
-            errorDiv.textContent = typeof error === 'string' ? error : error.message || error.toString();
-            element.appendChild(errorDiv);
-            setTimeout(() => errorDiv.remove(), 5000);
+        function statusClass(status) {
+            return 'status-' + String(status || '').toLowerCase().replace(/\s+/g, '-');
+        }
+
+        function busy(id, on) {
+            var button = document.getElementById(id);
+            if (button) button.disabled = on;
+        }
+
+        function showMessage(text, type) {
+            var box = document.getElementById('message');
+            box.textContent = text;
+            box.className = 'message ' + type;
+            if (box.scrollIntoView) box.scrollIntoView({ block: 'nearest' });
+        }
+
+        function showInline(id, text, type) {
+            var box = document.getElementById(id);
+            box.innerHTML = '<div class="message ' + type + '">' + escapeHtml(text) + '</div>';
+        }
+
+        function showResult(id, result, fallback) {
+            if (result && result.success) showInline(id, result.message, 'success');
+            else if (result && result.cancelled) showInline(id, result.message, 'info');
+            else showInline(id, (result && result.error) || fallback, 'error');
+        }
+
+        function escapeHtml(value) {
+            return String(value === null || value === undefined ? '' : value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function errorText(error) {
+            return error && error.message ? error.message : String(error);
         }
     </script>
 </body>
